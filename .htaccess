@@ -12,12 +12,7 @@ RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301,NE]
 RewriteCond %{HTTPS} off
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301,NE]
 
-# /home shows the home page (its files are linked relative to the root)
-RewriteRule ^home/index\.html$ /home [L,R=301]
-RewriteRule ^home/$ /home [L,R=301]
-RewriteRule ^home$ index.html [L]
-
-# /authenticity -> /authenticity/
+# /home -> /home/, /authenticity -> /authenticity/
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^(.*[^/])$ /$1/ [L,R=301]
 
