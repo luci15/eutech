@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,300;0,400;0,500;0,600;1,600&display=swap" rel="stylesheet">
-<link rel="preload" as="fetch" crossorigin href="./model/apollo.glb?v=25">
+<link rel="preload" as="fetch" crossorigin href="./model/apollo.glb?v=27">
 <link rel="modulepreload" href="./vendor/three.module.min.js">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <style>
@@ -35,7 +35,7 @@ header>*{pointer-events:auto}
 #wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #wires path{fill:none;stroke:rgba(245,243,239,.72);stroke-width:1.2;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .3s var(--ease)}
 #wires circle{fill:var(--orange);stroke:rgba(8,8,9,.75);stroke-width:2;opacity:0;transition:opacity .25s}
-#wires .on path{stroke-dashoffset:0;transition-duration:.7s}#wires .on circle{opacity:1}
+#wires .on path{stroke-dashoffset:0;transition-duration:.45s}#wires .on circle{opacity:1}
 /* preloader: the car in the dark, headlights blinking until the 3D car is ready */
 #boot{position:fixed;inset:0;z-index:20;background:#000;transition:opacity .8s ease-in-out}
 #boot b{position:absolute;inset:0;background:50% 50%/auto min(100vh,105.3vw) no-repeat}
@@ -51,10 +51,11 @@ body:not(.ready) :is(header,.foot,.top){opacity:0;pointer-events:none}
 #finale p{margin-top:22px;font-size:clamp(20px,2.1vw,30px);font-weight:300;color:#d9d6d0}
 #finale>*{opacity:0;transform:translateY(26px) scale(.97);transition:opacity .25s,transform 0s .25s}
 .lit.finale #finale{visibility:visible}.lit.finale #finale>*{opacity:1;transform:none;transition:opacity 1s var(--ease),transform 1.3s var(--ease)}.lit.finale #finale>p{transition-delay:.22s}
+@media(max-width:700px){.focus .shade{background:linear-gradient(0deg,rgba(4,4,5,.94) 14%,rgba(4,4,5,.8) 26%,transparent 44%)}}
 .finale .shade{opacity:0}.shade{transition:opacity .6s}
 .finale #intro,.focus #intro{visibility:hidden}.finale .foot{justify-content:flex-end}
 .card{position:absolute;left:0;top:0;text-align:left;padding:10px 14px 11px;border-radius:6px;background:rgba(12,12,13,.86);border:1px solid var(--line);opacity:0;pointer-events:none;transition:opacity .3s,border-color .25s,background .25s;white-space:nowrap}
-.card.on{opacity:1;transition-delay:.3s,0s,0s}button.card.on{pointer-events:auto}
+.card.on{opacity:1;transition-delay:.08s,0s,0s}button.card.on{pointer-events:auto}
 button.card:hover,button.card:focus-visible{border-color:var(--orange);background:rgba(20,19,18,.95)}
 .card b{display:block;font-size:15px;font-weight:500;line-height:1.25}.card small{display:block;margin-top:2px;font-size:13px;line-height:1.35;color:#b9b4ad}
 .pin{position:absolute;left:0;top:0;display:flex;align-items:center;height:44px;margin:-22px 0 0 -22px;pointer-events:auto;opacity:0;transition:opacity .6s var(--ease);will-change:transform}
@@ -73,14 +74,14 @@ h1,h2{font-weight:500;letter-spacing:-.012em;line-height:1.08;text-wrap:balance}
 h1{font-size:clamp(28px,3.4vw,50px);max-width:15em}
 h2{font-size:clamp(28px,3.4vw,50px)}
 .sub{margin-top:10px;font-size:16px;line-height:1.5;color:#c4bfb8;max-width:46ch;text-wrap:pretty}
-#part{position:absolute;left:0;bottom:0;opacity:0;transform:translateY(14px);visibility:hidden;transition:opacity .6s var(--ease),transform .8s var(--ease),visibility 0s .6s}
+#part{position:absolute;left:0;bottom:0;opacity:0;transform:translateY(14px);visibility:hidden;transition:opacity .4s var(--ease),transform .55s var(--ease),visibility 0s .4s}
 #credit{margin-top:8px;font-size:12px;color:var(--mute)}#credit a{color:inherit;pointer-events:auto}
 .nav{display:flex;gap:10px;margin-top:20px}
 .btn{height:46px;padding:0 20px;border-radius:6px;border:1px solid var(--line);background:rgba(10,10,11,.6);font-size:15px;font-weight:500;transition:border-color .3s,background .3s;white-space:nowrap}
 .btn:hover{border-color:var(--ink)}
 .btn.main{background:var(--orange);color:#160e00;border-color:var(--orange)}
 .btn.main:hover{background:#ffb732}
-.focus #part{opacity:1;transform:none;visibility:visible;transition-delay:.45s,.45s,0s}
+.focus #part{opacity:1;transform:none;visibility:visible;transition-delay:.3s,.3s,0s}
 .focus #intro,.focus #toggle{opacity:0;transform:translateY(10px);pointer-events:none}
 #intro,#toggle{opacity:0;transform:translateY(14px)}
 .ready:not(.focus) #intro,.ready:not(.focus) #toggle{opacity:1;transform:none}
@@ -140,12 +141,12 @@ const fail = (title, help, detail = '') => {
 };
 const lost = e => { console.error(e); fail('The car did not load', 'Check the connection and try again.', String(e?.message || e)); };
 // live 3D where the browser allows it, otherwise pictures rendered from the same 3D car
-const pictures = () => import('./still.js?v=25').then(m => m.start()).catch(lost);
+const pictures = () => import('./still.js?v=27').then(m => m.start()).catch(lost);
 const gl = !location.search.includes('no3d') && document.createElement('canvas').getContext('webgl2');
 if (!gl) pictures();
 else {
   gl.getExtension('WEBGL_lose_context')?.loseContext();
-  import('./car3d.js?v=25').then(m => (window.car = m.dbg, m.start())).catch(lost);
+  import('./car3d.js?v=27').then(m => (window.car = m.dbg, m.start())).catch(lost);
 }
 </script>
 </body>

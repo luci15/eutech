@@ -1,7 +1,7 @@
 // The garage without 3D: pictures rendered from the same 3D car, for browsers that block WebGL.
 const HERE = new URL('./views/', import.meta.url), $ = s => document.querySelector(s), body = document.body.classList;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const PARTS = ['engine', 'cockpit', 'duct', 'wheels', 'wing', 'front'], STOPS = ['closed', 'open', 'inside', 'finale'];
+const PARTS = ['headlights', 'bonnet', 'brakes', 'struts', 'covers', 'interior', 'mirrors', 'spoiler'], STOPS = ['closed', 'open', 'inside', 'finale'];
 const TEXT = [
   ['Step inside the garage', 'Scroll or press the button to open the car.', 'Open the car'],
   ['Step inside the garage', 'Pick a card for a closer look, or keep scrolling.', 'Close the car'],
@@ -11,16 +11,20 @@ const TEXT = [
 const NS = 'http://www.w3.org/2000/svg', stage = $('#stage'), pins = $('#pins'), wires = document.createElementNS(NS, 'svg');
 let data, stop = 0, part = null, turn = 0, busy = 0;
 const set = () => innerWidth / innerHeight < 1 ? 'tall' : 'wide';
-const file = v => new URL(`${set()}-${v}.webp?v=3`, HERE).href;
+const file = v => new URL(`${set()}-${v}.webp?v=4`, HERE).href;
 const view = () => part ?? STOPS[stop];
 
-async function picture() {
-  const src = file(view()), mine = ++turn, img = new Image();
+// pictures are fetched and decoded ahead of time, one after another
+const store = new Map();
+const get = v => { const u = file(v); if (!store.has(u)) { const i = new Image(); i.src = u; store.set(u, i); } return store.get(u); };
+async function picture(words) {
+  const mine = ++turn, img = get(view());
   img.alt = part ? `${data[set()].views[part].title} of the Apollo IE` : 'Black carbon Apollo Intensa Emozione in a dark garage';
-  img.className = 'still'; img.src = src; await img.decode().catch(() => {});
+  img.className = 'still'; await img.decode().catch(() => {});
   if (mine !== turn) return;
-  const old = [...stage.querySelectorAll('.still')]; stage.append(img);
-  if (!calm && old.length) await img.animate([{ opacity: 0, transform: 'scale(1.035)' }, { opacity: 1, transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.22,.7,.2,1)' }).finished.catch(() => {});
+  words?.();
+  const old = [...stage.querySelectorAll('.still')].filter(o => o !== img); stage.append(img);
+  if (!calm && old.length) await img.animate([{ opacity: 0, transform: 'scale(1.035)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.22,.7,.2,1)' }).finished.catch(() => {});
   old.forEach(o => o.remove());
   if (mine === turn) cards();
 }
@@ -46,10 +50,11 @@ function cards() {
 }
 function show() {
   pins.querySelectorAll('.on').forEach(e => e.classList.remove('on'));
-  body.toggle('focus', !!part); body.toggle('finale', !part && stop === 3); body.toggle('lit', !part && stop === 3);
-  if (part) { const v = data[set()].views[part]; $('#pt').textContent = v.title; $('#pd').textContent = v.text; }
-  const [h, p, b] = TEXT[stop], box = $('#intro'); box.firstElementChild.textContent = h; box.lastElementChild.textContent = p; $('#toggle').textContent = b;
-  picture();
+  picture(() => {
+    body.toggle('focus', !!part); body.toggle('finale', !part && stop === 3); body.toggle('lit', !part && stop === 3);
+    if (part) { const v = data[set()].views[part]; $('#pt').textContent = v.title; $('#pd').textContent = v.text; }
+    const [h, p, b] = TEXT[stop], box = $('#intro'); box.firstElementChild.textContent = h; box.lastElementChild.textContent = p; $('#toggle').textContent = b;
+  });
 }
 function open(p) { part = p; stop = 1; show(); }
 function back() { if (part) { part = null; show(); } }
@@ -61,7 +66,7 @@ function move(d) {
 }
 
 export async function start() {
-  data = await (await fetch(new URL('data.json?v=3', HERE))).json();
+  data = await (await fetch(new URL('data.json?v=4', HERE))).json();
   document.head.append(Object.assign(document.createElement('style'), { textContent: '.still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' }));
   $('#intro').lastElementChild.textContent = TEXT[0][1];
   wires.id = 'wires'; wires.setAttribute('aria-hidden', 'true');
@@ -70,7 +75,7 @@ export async function start() {
   dispatchEvent(new CustomEvent('garage-load', { detail: 1 }));
   await window.blinkHold?.();
   body.add('lights', 'ready');
-  for (const v of [...STOPS, ...PARTS]) new Image().src = file(v);
+  (async () => { for (const v of ['open', ...PARTS, 'inside', 'finale']) await get(v).decode().catch(() => {}); })();
   $('#toggle').onclick = () => { stop = stop === 1 ? 0 : 1; show(); };
   $('#back').onclick = back; $('#next').onclick = () => next(1);
   let roll = 0, quiet = 0;

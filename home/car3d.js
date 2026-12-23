@@ -3,8 +3,8 @@ import * as T from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 import { Reflector } from './vendor/Reflector.js';
-import { buildEngine } from './engine.js?v=25';
-import { buildCabin } from './cabin.js?v=25';
+import { buildEngine } from './engine.js?v=27';
+import { buildCabin } from './cabin.js?v=27';
 
 const $ = s => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -12,20 +12,17 @@ const phone = matchMedia('(max-width:700px)').matches;
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
 // eye/look: camera for that part (metres, nose at +x). slot: card position as a share of the screen, [wide, phone].
-// notes: extra lines and cards shown once you are close.
+// pin: the line and card shown once you are close.
 const PARTS = [
-  { id: 'engine', name: 'Engine', fact: '6.3 litre V12', at: V(-.95, .7, 0), slot: [[.615, .1], [.53, .13]], eye: V(-1.62, 2.95, 0), look: V(-1.02, .5, 0), text: 'A naturally aspirated 6.3 litre V12 mounted behind the seats, driving the rear wheels.',
-    notes: [{ name: 'V12 block', fact: 'Two banks of six', at: V(-.88, .6, .2), slot: [[.74, .2], [.56, .15]] }, { name: 'Exhaust headers', fact: 'Heat-tinted tubing', at: V(-1.5, .58, -.1), slot: [[.74, .74], [.52, .6]] }, { name: 'Coilover', fact: 'Pushrod suspension', at: V(-.98, .72, -.32), slot: [[.08, .3], [.05, .2]] }] },
-  { id: 'cockpit', name: 'Steering and cockpit', fact: 'Carbon tub, racing wheel', at: V(.42, .72, -.3), slot: [[.1, .2], [.05, .17]], eye: V(-.2, .93, .279), look: V(.5, .69, .279), fov: 47, text: 'The driver’s view: a red leather wheel with lit buttons, ahead of a digital dash.',
-    notes: [{ name: 'Digital dash', fact: 'Revs, gear and speed', at: V(.72, .775, .2), slot: [[.12, .16], [.05, .14]] }, { name: 'Button wings', fact: 'Five lit controls a side', at: V(.42, .735, .355), slot: [[.76, .3], [.52, .2]] }, { name: 'Leather grip', fact: 'Suede outer band', at: V(.42, .66, .415), slot: [[.76, .72], [.52, .62]] }] },
-  { id: 'duct', name: 'Side intake', fact: 'Air for the engine bay', at: V(-.62, .6, -.84), slot: [[.63, .83], [.55, .6]], eye: V(.75, 1.0, -2.25), look: V(-.68, .55, -.74), text: 'The duct behind the door feeds air to the engine bay.',
-    notes: [{ name: 'Intake mouth', fact: 'Set behind the door', at: V(-.36, .56, -.8), slot: [[.7, .2], [.5, .16]] }] },
-  { id: 'wheels', name: 'Wheels and brakes', fact: 'Centre lock, ceramic discs', at: V(1.348, .47, -.95), slot: [[.43, .85], [.27, .68]], eye: V(1.348, .4, -2.75), look: V(1.348, .365, -.9), text: 'Centre-lock wheel over a drilled carbon ceramic disc and red caliper.',
-    notes: [{ name: 'Brake caliper', fact: 'Red, over a drilled disc', at: V(1.17, .37, -.86), slot: [[.74, .2], [.52, .15]] }, { name: 'Centre lock', fact: 'One nut holds the wheel', at: V(1.348, .355, -.955), slot: [[.74, .7], [.52, .62]] }] },
-  { id: 'wing', name: 'Rear wing', fact: 'Full width, central fin', at: V(-2.3, 1.1, -.55), slot: [[.83, .19], [.53, .22]], eye: V(-5.9, 1.6, 0), look: V(-2.0, .72, 0), text: 'The full-width wing, central fin and end plates at the tail.',
-    notes: [{ name: 'Wing blade', fact: 'Spans the full width', at: V(-2.35, 1.09, -.45), slot: [[.7, .16], [.52, .15]] }, { name: 'Diffuser', fact: 'Exits under the tail', at: V(-2.28, .3, -.35), slot: [[.74, .74], [.52, .62]] }] },
-  { id: 'front', name: 'Front end', fact: 'Splitter and stacked lamps', at: V(2.1, .52, -.45), slot: [[.04, .36], [.05, .6]], eye: V(5.75, .95, 0), look: V(1.95, .47, 0), text: 'Carbon nose, stacked headlamps and a deep front splitter.',
-    notes: [{ name: 'Headlamp', fact: 'Under a clear lens', at: V(1.93, .53, -.74), slot: [[.74, .22], [.52, .16]] }, { name: 'Splitter', fact: 'Exposed carbon', at: V(2.42, .17, -.3), slot: [[.74, .74], [.52, .62]] }] },
+  // the eight catalogue products that can be seen on this car. shut: shown with the car closed. bay/tail/lamps: which light and panel to use.
+  { id: 'headlights', name: 'Head lights', fact: 'Lamps and lenses', at: V(2.0, .53, -.72), slot: [[.04, .55], [.05, .6]], shut: 1, lamps: 1, tall: 1.45, eye: V(3.9, .82, -1.5), look: V(1.98, .48, -.62), fov: 26, text: 'Complete head light units and clear replacement lenses.', pin: { at: V(2.0, .53, -.72), slot: [[.7, .2], [.52, .16]] } },
+  { id: 'bonnet', name: 'Bonnet and fenders', fact: 'Front body panels', at: V(1.6, .7, 0), slot: [[.04, .36], [.05, .27]], shut: 1, tall: 1.75, eye: V(4.3, 2.1, -1.5), look: V(1.45, .5, -.1), text: 'Bonnets, fenders and the panels that join them.', pin: { at: V(1.6, .7, 0), slot: [[.12, .2], [.05, .16]] } },
+  { id: 'brakes', name: 'Brake discs and pads', fact: 'Discs, pads, wear sensors', at: V(1.348, .47, -.95), slot: [[.43, .87], [.4, .665]], eye: V(1.348, .4, -2.75), look: V(1.348, .365, -.9), text: 'Discs, pads and the sensors that warn when pads are worn.', pin: { at: V(1.17, .37, -.86), slot: [[.74, .2], [.52, .15]] } },
+  { id: 'struts', name: 'Shock struts', fact: 'Coil spring and damper', at: V(-1.0, .8, -.36), slot: [[.79, .15], [.53, .195]], bay: 1, tall: 1.2, eye: V(-1.5, 2.1, -.62), look: V(-1.0, .6, -.36), text: 'The spring and damper that carry the car and control each wheel.', pin: { at: V(-1.0, .75, -.34), slot: [[.1, .2], [.05, .15]] } },
+  { id: 'covers', name: 'Tappet covers', fact: 'Covers and gaskets', at: V(-.8, .84, -.1), slot: [[.6, .07], [.53, .13]], bay: 1, tall: 1.2, eye: V(-1.6, 2.35, 0), look: V(-1.0, .5, 0), text: 'The red covers that seal the top of the engine, with their gaskets.', pin: { at: V(-.93, .58, .165), slot: [[.74, .09], [.56, .15]] } },
+  { id: 'interior', name: 'Interior upgrade kit', fact: 'Steering wheel, digital dash', at: V(.42, .72, -.3), slot: [[.07, .2], [.05, .2]], eye: V(-.2, .93, .279), look: V(.5, .69, .279), fov: 47, text: 'Steering wheel, digital dash and buttons, seen from the driver\u2019s seat.', pin: { at: V(.72, .775, .2), slot: [[.12, .16], [.05, .14]] } },
+  { id: 'mirrors', name: 'Side mirrors', fact: 'Housings and glass', at: V(.69, 1.9, -.57), slot: [[.25, .09], [.05, .13]], shut: 1, tall: 1.25, eye: V(2.0, 1.3, -2.5), look: V(.52, .82, -.92), fov: 20, text: 'Mirror housings and replacement glass.', pin: { at: V(.6, .88, -1.02), slot: [[.7, .2], [.52, .15]] } },
+  { id: 'spoiler', name: 'Spoilers and diffusers', fact: 'Rear body kit', at: V(-2.3, 1.1, -.55), slot: [[.83, .28], [.53, .26]], shut: 1, tail: 1, tall: 2.1, eye: V(-5.2, 1.6, -1.5), look: V(-1.95, .72, 0), text: 'Rear spoilers and the diffuser under the tail.', pin: { at: V(-2.35, 1.09, -.45), slot: [[.7, .16], [.52, .15]] } },
 ];
 
 const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -162,8 +159,8 @@ float f=smoothstep(fade,fade+10.,length(vW-cameraPosition));gl_FragColor=vec4(mi
   });
   floor.rotation.x = -Math.PI / 2; floor.renderOrder = 2;   // drawn after the car, so hidden floor costs nothing
   // the floor's reflection is soft: in motion, redraw it every other frame
-  const reflect = floor.onBeforeRender; let odd = false;
-  floor.onBeforeRender = (...a) => { odd = !odd; if (still || boot || odd) reflect.apply(floor, a); }; dims.floor = floor.material.uniforms; dims.floor.grain.value = grain.value;
+  const reflect = floor.onBeforeRender; let odd = 0;
+  floor.onBeforeRender = (...a) => { odd = (odd + 1) % 3; if (still || boot || !odd) reflect.apply(floor, a); }; dims.floor = floor.material.uniforms; dims.floor.grain.value = grain.value;
   mirror = floor.getRenderTarget(); mirror.texture.generateMipmaps = true; mirror.texture.minFilter = T.LinearMipmapLinearFilter;
   scene.add(floor);
   const wall = new T.ShaderMaterial({
@@ -200,7 +197,7 @@ const LAMP = { x: 2.02, y: .53, z: .72 }, glows = [];
 const hinge = {}, parts = {};
 const toggle = $('#toggle');
 async function car() {
-  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('./model/apollo.glb?v=25', import.meta.url).href, e => progress(.12 + .63 * Math.min(1, e.loaded / (e.total || 3977004))));
+  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('./model/apollo.glb?v=27', import.meta.url).href, e => progress(.12 + .63 * Math.min(1, e.loaded / (e.total || 3977004))));
   const root = new T.Group(), sub = {};
   const grp = (n, x, y, z) => { const p = new T.Group(); p.position.set(x, y, z); root.add(p); const c = new T.Group(); c.position.set(-x, -y, -z); p.add(c); sub[n] = c; hinge[n] = p; };
   grp('body', 0, 0, 0); grp('doorL', 0, 1.13, -.1); grp('doorR', 0, 1.13, .1); grp('cover', -.32, 1.12, 0);
@@ -290,7 +287,7 @@ function lamps(t) { let i = 0; while (i < BLINK.length - 2 && t > BLINK[i + 1][0
 let lit = -1;
 function pose(now) {
   const was = j;
-  if (scrub !== null) { j += (scrub - j) * (calm ? 1 : .075); if (Math.abs(scrub - j) < .0008) j = scrub; }
+  if (scrub !== null) { j += (scrub - j) * (calm ? 1 : 1 - Math.exp(-4.7 * dt)); if (Math.abs(scrub - j) < .0008) j = scrub; }
   else { const t = calm ? 1 : Math.min(1, (now - j0) / jMs); j = jFrom + (jTo - jFrom) * (Math.abs(jTo - jFrom) > 1.01 ? t * t * (3 - 2 * t) : t); }
   const s = boot ? (now - boot) / 1000 : 9;
   if (boot && !lifted && warm <= 0) { lifted = true; document.body.classList.add('lights'); fly(null, DROP); }
@@ -300,7 +297,7 @@ function pose(now) {
   dark = boot ? 0 : smooth(2.72, 2.96, j);
   const end = j > 2.93 && !current;
   if (end && !night) night = now; if (!end && j < 2.9) night = 0;
-  const L = boot ? 1 - smooth(1, 2.2, s) : night ? (calm ? 1 : lamps((now - night) / 1000)) : 0, busy = boot || (night && now - night < 2600);
+  const L = boot ? 1 - smooth(1, 2.2, s) : night ? (calm ? 1 : lamps((now - night) / 1000)) : lampMix * .5, busy = boot || (night && now - night < 2600);
   document.body.classList.toggle('lit', !!night && now - night > (calm ? 0 : 1250));
   if (j === was && !busy && L === lit && drawn) return false;
   drawn = true; lit = L;
@@ -322,7 +319,9 @@ function pose(now) {
 }
 // the cover stands fully upright for the engine view so the bay is clear from above
 const swing = () => { hinge.cover.rotation.z = -(j > 1 ? o : smooth(.36, 1, o)) * (.8 + .82 * bayMix * bayMix * (3 - 2 * bayMix)); };
-let drawn = false, tailMix = 0, bayMix = 0, boot = 0, lifted = false;
+let dt = .016;   // seconds since the last frame
+const toward = (v, to, s) => calm || Math.abs(to - v) <= dt / s ? to : v + Math.sign(to - v) * dt / s;
+let drawn = false, tailMix = 0, bayMix = 0, lampMix = 0, boot = 0, lifted = false;
 function lightFill() {
   if (dark > .5) { fill.position.copy(AT.nose); fill.intensity = Math.max(0, lit) * 1.6; return; }
   if (tailMix > .5) { fill.position.copy(AT.tail); fill.intensity = (tailMix - .5) * 34 * (1 - dark); return; }
@@ -341,7 +340,7 @@ function home() {
   return { eye: HOME.look.clone().addScaledVector(d, f), look: HOME.look.clone().add(V(0, narrow() ? .1 : .02, 0)), sx: 0, sy: narrow() ? -.03 : 0 };
 }
 function partShot(p) {
-  const d = p.eye.clone().sub(p.look), f = !narrow() ? 1 : p.fov ? 1.05 : ({ front: 2.3, wing: 2.4 })[p.id] ?? 1.28;
+  const d = p.eye.clone().sub(p.look), f = !narrow() ? 1 : p.tall ?? (p.fov ? 1.05 : 1.28);
   return { eye: p.look.clone().addScaledVector(d, f), look: p.look.clone(), sx: narrow() ? 0 : -.05, sy: narrow() ? .1 : .03, fov: p.fov && (narrow() ? p.fov * 1.25 : p.fov) };
 }
 const INTERIOR = { eye: V(-.2, .985, .02), look: V(.55, .6, .07), fov: 68 }, NOSE = { eye: V(6.1, .8, -.62), look: V(1.2, .68, 0) };
@@ -367,7 +366,8 @@ function story() {
   if (j <= 2) return mix(home(), k, smooth(1.04, 1.96, j));
   return mix(k, nose(), smooth(2.04, 2.86, j));
 }
-const ease = t => t < .5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2;
+// quick to leave, soft to land
+const ease = t => { const u = 1 - (1 - t) ** 1.45; return u * u * u * (u * (u * 6 - 15) + 10); };
 // a null target means: follow the scroll
 function fly(s, ms) { from = shot; to = s; t0 = performance.now(); dur = calm ? 1 : ms; ty = tp = 0; wake(); }
 const sph = new T.Spherical(), tmp = V(0, 0, 0);
@@ -376,7 +376,7 @@ function place(now) {
   const dest = to ?? story();
   shot = t < 1 && from ? mix(from, dest, e) : dest;
   const look = shot.look; sph.setFromVector3(tmp.copy(shot.eye).sub(look));
-  yaw += (ty - yaw) * .12; pitch += (tp - pitch) * .12;
+  const q = 1 - Math.exp(-7.5 * dt); yaw += (ty - yaw) * q; pitch += (tp - pitch) * q;
   sph.theta += yaw; sph.phi = Math.min(1.53, Math.max(.18, sph.phi + pitch));
   camera.position.copy(look).add(tmp.setFromSpherical(sph));
   camera.position.y = Math.max(.12, camera.position.y);
@@ -392,13 +392,13 @@ function resize() {
 
 // ---------- interface
 function open(p) {
-  if (jTo !== 1 || j !== 1) go(1, 1700);
+  const stop = p.shut ? 0 : 1; if (jTo !== stop || j !== stop) go(stop, 1000);
   current = p; document.body.classList.add('focus');
   $('#pt').textContent = p.name; $('#pd').textContent = p.text;
   history.replaceState(null, '', '#' + p.id);
-  fly(partShot(p), 1250);
+  fly(partShot(p), Math.abs(j - stop) > .5 ? 1100 : 900);
 }
-function back() { if (!current) return; current = null; document.body.classList.remove('focus'); history.replaceState(null, '', location.pathname); fly(null, 1150); }
+function back() { if (!current) return; current = null; if (jTo !== 1) go(1, 1000); document.body.classList.remove('focus'); history.replaceState(null, '', location.pathname); fly(null, 950); }
 const step = d => open(PARTS[(PARTS.indexOf(current) + d + PARTS.length) % PARTS.length]);
 // callouts: a thin line from the part to a small card
 const NS = 'http://www.w3.org/2000/svg', wires = document.createElementNS(NS, 'svg'), tags = [];
@@ -411,12 +411,12 @@ function callout(d, part, main) {
   l.setAttribute('pathLength', '1'); c.setAttribute('r', '3.5'); g.append(l, c); wires.append(g);
   tags.push({ ...d, el, g, l, c, part, main });
 }
-for (const p of PARTS) { callout(p, p, true); for (const n of p.notes) callout(n, p, false); }
+for (const p of PARTS) { callout(p, p, true); callout({ ...p, ...p.pin }, p, false); }
 function measure() { for (const t of tags) { t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; } }
 function pins(moving) {
   const ready = document.body.classList.contains('ready') && !moving, tall = narrow() || vw <= 700;
   for (const t of tags) {
-    const seen = t.main ? !current && j > .95 && j < 1.05 && (t.at.z > -.2 || camera.position.z < .4) : o > .97 && (current === t.part || (!current && t.part.id === 'cockpit' && j > 1.95 && j < 2.05));
+    const seen = t.main ? !current && j > .95 && j < 1.05 && (t.at.z > -.2 || camera.position.z < .4) : (t.part.shut ? o < .03 : o > .97) && (current === t.part || (!current && t.part.id === 'interior' && j > 1.95 && j < 2.05));
     const on = ready && seen;
     if (on !== t.on) { t.on = on; t.el.classList.toggle('on', on); t.g.classList.toggle('on', on); if (t.main) t.el.tabIndex = on ? 0 : -1; }
     if (!on) continue;
@@ -432,26 +432,30 @@ function pins(moving) {
   }
 }
 
-let slow = 0, last = 0, idle = 0, warm = 4;
+let slow = 0, prev = 0, last = 0, idle = 0, warm = 4;
 function setRatio(v) { if (renderer.getPixelRatio() !== v) renderer.setPixelRatio(v); }
 function frame(now) {
   requestAnimationFrame(frame);
   if (warm > 0 && boot) { warm--; boot = now; }   // the lights wait for the first frames
-  const b = pose(now) || j !== (scrub ?? jTo), a = place(now), m = current?.id === 'engine' ? 1 : 0, k = current?.id === 'wing' ? 1 : 0;
-  if (Math.abs(bayMix - m) > .002) { bayMix += (m - bayMix) * .08; lightFill(); swing(); dirty = 2; }
-  if (Math.abs(tailMix - k) > .002) { tailMix += (k - tailMix) * .08; lightFill(); dirty = 2; }
+  // a slow frame pauses the move instead of making it jump
+  const gap = prev ? now - prev : 16; prev = now; dt = Math.min(gap, 50) / 1000;
+  if (gap > 50 && !boot) { t0 += gap - 34; j0 += gap - 34; }
+  const b = pose(now) || j !== (scrub ?? jTo), a = place(now), m = current?.bay ? 1 : 0, k = current?.tail ? 1 : 0, h = current?.lamps ? 1 : 0;
+  if (lampMix !== h) { lampMix = toward(lampMix, h, .7); dirty = 2; }
+  if (bayMix !== m) { bayMix = toward(bayMix, m, .8); lightFill(); swing(); dirty = 2; }
+  if (tailMix !== k) { tailMix = toward(tailMix, k, .8); lightFill(); dirty = 2; }
   if (a || b) dirty = 2;
   if (dirty <= 0) {
     // at rest: one supersampled frame, then stop drawing
     last = 0;
-    if (!still && ++idle > 5) { still = true; setRatio(sharp()); mirror.setSize(2048, 2048); renderer.render(scene, camera); pins(false); }
+    if (!still && ++idle > 1) { still = true; setRatio(sharp()); mirror.setSize(2048, 2048); renderer.render(scene, camera); pins(false); }
     return;
   }
   dirty--; idle = 0;
   if (still) { still = false; mirror.setSize(MIRROR, MIRROR); }
   setRatio(ratio);
   renderer.render(scene, camera);
-  pins(now - t0 < dur * .8);
+  pins(now - t0 < dur * .94);
   if (last && now - last < 300) { slow = slow * .92 + (now - last) * .08; if (slow > 34 && ratio > lowest) { ratio = Math.max(lowest, ratio - .15); slow = 16; } }
   last = now;
 }
