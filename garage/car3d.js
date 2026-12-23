@@ -1,0 +1,492 @@
+// Real-time 3D garage. Without WebGL2 the page uses still.js.
+import * as T from 'three';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
+import { Reflector } from './vendor/Reflector.js';
+import { buildEngine } from './engine.js?v=23';
+import { buildCabin } from './cabin.js?v=23';
+
+const $ = s => document.querySelector(s);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const phone = matchMedia('(max-width:700px)').matches;
+const V = (x, y, z) => new T.Vector3(x, y, z);
+
+// eye/look: camera for that part (metres, nose at +x). slot: card position as a share of the screen, [wide, phone].
+// notes: extra lines and cards shown once you are close.
+const PARTS = [
+  { id: 'engine', name: 'Engine', fact: '6.3 litre V12', at: V(-.95, .7, 0), slot: [[.615, .1], [.53, .13]], eye: V(-1.62, 2.95, 0), look: V(-1.02, .5, 0), text: 'A naturally aspirated 6.3 litre V12 mounted behind the seats, driving the rear wheels.',
+    notes: [{ name: 'V12 block', fact: 'Two banks of six', at: V(-.88, .6, .2), slot: [[.74, .2], [.56, .15]] }, { name: 'Exhaust headers', fact: 'Heat-tinted tubing', at: V(-1.5, .58, -.1), slot: [[.74, .74], [.52, .6]] }, { name: 'Coilover', fact: 'Pushrod suspension', at: V(-.98, .72, -.32), slot: [[.08, .3], [.05, .2]] }] },
+  { id: 'cockpit', name: 'Steering and cockpit', fact: 'Carbon tub, racing wheel', at: V(.42, .72, -.3), slot: [[.1, .2], [.05, .17]], eye: V(-.2, .93, .279), look: V(.5, .69, .279), fov: 47, text: 'The driver’s view: a red leather wheel with lit buttons, ahead of a digital dash.',
+    notes: [{ name: 'Digital dash', fact: 'Revs, gear and speed', at: V(.72, .775, .2), slot: [[.12, .16], [.05, .14]] }, { name: 'Button wings', fact: 'Five lit controls a side', at: V(.42, .735, .355), slot: [[.76, .3], [.52, .2]] }, { name: 'Leather grip', fact: 'Suede outer band', at: V(.42, .66, .415), slot: [[.76, .72], [.52, .62]] }] },
+  { id: 'duct', name: 'Side intake', fact: 'Air for the engine bay', at: V(-.62, .6, -.84), slot: [[.63, .83], [.55, .6]], eye: V(.75, 1.0, -2.25), look: V(-.68, .55, -.74), text: 'The duct behind the door feeds air to the engine bay.',
+    notes: [{ name: 'Intake mouth', fact: 'Set behind the door', at: V(-.36, .56, -.8), slot: [[.7, .2], [.5, .16]] }] },
+  { id: 'wheels', name: 'Wheels and brakes', fact: 'Centre lock, ceramic discs', at: V(1.348, .47, -.95), slot: [[.43, .85], [.27, .68]], eye: V(1.348, .4, -2.75), look: V(1.348, .365, -.9), text: 'Centre-lock wheel over a drilled carbon ceramic disc and red caliper.',
+    notes: [{ name: 'Brake caliper', fact: 'Red, over a drilled disc', at: V(1.17, .37, -.86), slot: [[.74, .2], [.52, .15]] }, { name: 'Centre lock', fact: 'One nut holds the wheel', at: V(1.348, .355, -.955), slot: [[.74, .7], [.52, .62]] }] },
+  { id: 'wing', name: 'Rear wing', fact: 'Full width, central fin', at: V(-2.3, 1.1, -.55), slot: [[.83, .19], [.53, .22]], eye: V(-5.9, 1.6, 0), look: V(-2.0, .72, 0), text: 'The full-width wing, central fin and end plates at the tail.',
+    notes: [{ name: 'Wing blade', fact: 'Spans the full width', at: V(-2.35, 1.09, -.45), slot: [[.7, .16], [.52, .15]] }, { name: 'Diffuser', fact: 'Exits under the tail', at: V(-2.28, .3, -.35), slot: [[.74, .74], [.52, .62]] }] },
+  { id: 'front', name: 'Front end', fact: 'Splitter and stacked lamps', at: V(2.1, .52, -.45), slot: [[.04, .36], [.05, .6]], eye: V(5.75, .95, 0), look: V(1.95, .47, 0), text: 'Carbon nose, stacked headlamps and a deep front splitter.',
+    notes: [{ name: 'Headlamp', fact: 'Under a clear lens', at: V(1.93, .53, -.74), slot: [[.74, .22], [.52, .16]] }, { name: 'Splitter', fact: 'Exposed carbon', at: V(2.42, .17, -.3), slot: [[.74, .74], [.52, .62]] }] },
+];
+
+const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// in motion: the screen's own pixels, never fewer than one per CSS pixel. At rest: supersampled.
+let ratio = Math.min(devicePixelRatio, 1.5), still = false;
+const lowest = Math.min(devicePixelRatio, 1);
+const sharp = () => Math.max(ratio, Math.min(2.5, Math.sqrt(9e6 / (innerWidth * innerHeight))));
+renderer.setPixelRatio(ratio);
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.5;
+const canvas = renderer.domElement;
+canvas.id = 'gl';
+canvas.setAttribute('role', 'img');
+canvas.setAttribute('aria-label', '3D model of a black carbon Apollo Intensa Emozione in a dark garage');
+const scene = new T.Scene();
+scene.background = new T.Color(0x050506);
+scene.fog = new T.Fog(0x050506, 9, 20);
+const camera = new T.PerspectiveCamera(30, 1, .05, 60);
+camera.layers.enable(1);
+
+// ---------- light: a studio of soft strips, baked once into an environment map
+function studio() {
+  const s = new T.Scene(), box = (w, h, d, x, y, z, i, c = 0xffffff) => {
+    const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(i) }));
+    m.position.set(x, y, z); m.lookAt(0, .5, 0); s.add(m);
+  };
+  s.add(new T.Mesh(new T.BoxGeometry(24, 12, 24), new T.MeshBasicMaterial({ color: 0x0b0c0f, side: T.BackSide })));
+  const fl = new T.Mesh(new T.BoxGeometry(22, .1, 22), new T.MeshBasicMaterial({ color: 0x060607 })); fl.position.y = -1; s.add(fl);
+  const tube = (x, z, len, i) => { const m = new T.Mesh(new T.BoxGeometry(len, .06, .22), new T.MeshBasicMaterial({ color: new T.Color(0xf4f7ff).multiplyScalar(i) })); m.position.set(x, 4.2, z); s.add(m); };
+  tube(1.2, -2.6, 7, 24); tube(-1.2, 1.8, 7, 20); tube(0, 0, 6, 10);
+  box(11, 2.2, .1, 1, 2.6, -9, 2.1, 0xe6ecff); box(7, 1.3, .1, 9.5, 3.1, 0, 2.2, 0xe8eeff); box(7, 1.5, .1, -9.5, 2.9, 0, 3.2, 0xf4efe9); box(6, .5, .1, -3, 1.2, -9, 1.2);
+  const g = new T.PMREMGenerator(renderer), t = g.fromScene(s, .004).texture; g.dispose(); return t;
+}
+scene.environment = studio();
+const key = new T.SpotLight(0xf2f5ff, 60, 14, .85, .9, 1.7); key.position.set(1.5, 4.4, -3); key.target.position.set(.2, .5, 0); scene.add(key, key.target);
+const fill = new T.PointLight(0xfff3e8, 0, 3.6, 1.55); scene.add(fill);
+const AT = { cabin: V(.12, 1.12, -.5), bay: V(-1.3, 1.95, -.15), tail: V(-3.7, 1.75, -.7), nose: V(2.75, .5, 0) };
+
+// ---------- materials: vertex colour carries baked shadowing, carbon weave is drawn in the shader
+function tune(m, weave = 0) {
+  m.vertexColors = true;
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;varying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;vO=normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vP;varying vec3 vO;
+float twill(vec2 p){vec2 c=floor(p),f=fract(p);float w=mod(c.x+c.y,4.);float warp=step(w,1.5);vec2 g=mix(f.yx,f,warp);float r=sin(g.x*3.14159);return mix(.35,1.,r)*mix(.62,1.,warp);}`)
+      .replace('#include <color_fragment>', weave === 'tyre' ? `float rr=length(vP.yz),an=atan(vP.y,vP.z),aw=fwidth(rr)*1.2+.0004;
+float ring=0.;ring+=smoothstep(aw,0.,abs(rr-.300)-.0012);ring+=smoothstep(aw,0.,abs(rr-.3085)-.0007);ring+=smoothstep(aw,0.,abs(rr-.334)-.0012);
+float ser=smoothstep(.3,.7,.5+.5*sin(an*420.))*step(.3105,rr)*step(rr,.3175)*clamp(1.-fwidth(an)*120.,0.,1.);
+float tread=step(.3445,rr);float gx=abs(fract((vP.x+1.43)/.055)-.5);float groove=tread*smoothstep(.09,.05,gx);
+diffuseColor.rgb*=1.+.9*ring+.7*ser-.8*groove;` : weave ? `vec3 an=abs(normalize(vO));vec2 q=an.y>an.x&&an.y>an.z?vP.xz:(an.z>an.x?vP.xy:vP.zy);q*=${weave.toFixed(1)};
+float fade=clamp(1.2-max(fwidth(q.x),fwidth(q.y))*1.6,0.,1.);float tw=mix(.62,twill(q),fade);diffuseColor.rgb*=.35+tw*1.5;` : '')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + (weave && weave !== 'tyre' ? '\nroughnessFactor=mix(roughnessFactor,roughnessFactor*(1.35-.6*tw),fade);' : ''))
+      .replace('#include <aomap_fragment>', `float ao=vColor.r;float sao=clamp(ao*1.35-.08,0.,1.);float px=length(fwidth(vP));sao*=mix(mix(.1,1.,smoothstep(1.6,5.,.0045/max(px,1e-5))),1.,vColor.g);
+reflectedLight.indirectDiffuse*=ao;reflectedLight.directDiffuse*=mix(.35,1.,ao);reflectedLight.indirectSpecular*=sao;reflectedLight.directSpecular*=sao;
+#ifdef USE_CLEARCOAT
+clearcoatSpecularIndirect*=sao;clearcoatSpecularDirect*=sao;
+#endif`);
+  };
+  m.customProgramCacheKey = () => 'w' + weave;
+  return m;
+}
+const std = (o, w) => tune(new T.MeshStandardMaterial({ side: T.DoubleSide, ...o }), w);
+const phy = (o, w) => tune(new T.MeshPhysicalMaterial({ side: T.DoubleSide, ...o }), w);
+// same weave for parts without baked shadowing
+const phyPlain = o => { const m = phy(o, 420), f = m.onBeforeCompile; m.vertexColors = false; m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('float ao=vColor.r;', 'float ao=1.;').replace('1.,vColor.g)', '1.,1.)'); }; m.customProgramCacheKey = () => 'plain'; return m; };
+const MATS = {
+  paint: phy({ color: 0x17181b, metalness: .55, roughness: .42, clearcoat: 1, clearcoatRoughness: .035 }, 210),
+  carbon: phy({ color: 0x141517, metalness: .45, roughness: .5, clearcoat: .55, clearcoatRoughness: .22 }, 210),
+  doorcard: phy({ color: 0x141517, metalness: .4, roughness: .5, clearcoat: .5, clearcoatRoughness: .2 }, 210),
+  trim: std({ color: 0x1d1e22, metalness: .15, roughness: .62 }, 210),
+  black: std({ color: 0x0c0c0e, metalness: .1, roughness: .7 }),
+  red: std({ color: 0x9c0a10, metalness: 0, roughness: .62 }),
+  grip: std({ color: 0x0b0b0c, roughness: .85 }),
+  display: std({ color: 0x1b1c1f, metalness: .5, roughness: .4 }),
+  airbox: phy({ color: 0x16171a, metalness: .5, roughness: .4, clearcoat: .8, clearcoatRoughness: .1 }, 210),
+  exhaust: std({ color: 0xa88f78, metalness: 1, roughness: .27 }),
+  metal: std({ color: 0x85888d, metalness: .95, roughness: .36 }),
+  chrome: std({ color: 0x9a9da2, metalness: 1, roughness: .22 }),
+  mesh: std({ color: 0x0a0a0b, metalness: .4, roughness: .6 }),
+  badge: std({ color: 0xc9ccd0, metalness: 1, roughness: .25 }),
+  glass: phy({ color: 0x06080a, metalness: 0, roughness: .03, clearcoat: 1, transparent: true, opacity: .42, depthWrite: false }),
+  frit: phy({ color: 0x050607, roughness: .1, transparent: true, opacity: .12, depthWrite: false }),
+  clear: phy({ color: 0x20242a, emissive: 0xcfe0ff, emissiveIntensity: 0, roughness: .02, clearcoat: 1, transparent: true, opacity: .3, depthWrite: false }),
+  lamp: std({ color: 0xffffff, emissive: 0xdfeaff, emissiveIntensity: 2.4, roughness: .3 }),
+  tail: std({ color: 0x5a0306, emissive: 0xff1410, emissiveIntensity: .7, roughness: .25 }),
+  redglass: phy({ color: 0x5c0508, emissive: 0x9c0504, emissiveIntensity: .35, roughness: .08, clearcoat: 1 }),
+  spring: std({ color: 0xa50d10, metalness: .35, roughness: .34 }),
+  hose: std({ color: 0x1b1c1f, metalness: .35, roughness: .5 }),
+  tank: std({ color: 0x1a1b1e, metalness: .25, roughness: .48 }),
+  plenum: phy({ color: 0x16171a, metalness: .5, roughness: .4, clearcoat: .9, clearcoatRoughness: .08 }, 210),
+  tyre: std({ color: 0x131314, roughness: .74 }, 'tyre'),
+  rim: phy({ color: 0x17181a, metalness: .85, roughness: .34, clearcoat: .6, clearcoatRoughness: .15 }),
+  nut: std({ color: 0xa50c10, metalness: .7, roughness: .32 }),
+};
+
+MATS.exhaustPlain = new T.MeshStandardMaterial({ color: 0xa88f78, metalness: 1, roughness: .27 });
+
+// ---------- garage shell
+// tiling concrete texture, made once: r broad cloud, g fine grain, b speckle
+function concrete() {
+  const N = 512, d = new Uint8Array(N * N * 4), R = new Float32Array(65536).map(() => Math.random());
+  const n = (x, y, p) => { const i = Math.floor(x), k = Math.floor(y), f = x - i, g = y - k, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g), h = (u, v) => R[((u % p + p) % p) * 251 + ((v % p + p) % p) * 13 + p & 65535]; return (h(i, k) * (1 - a) + h(i + 1, k) * a) * (1 - b) + (h(i, k + 1) * (1 - a) + h(i + 1, k + 1) * a) * b; };
+  const f = (x, y, p, o) => { let s = 0, a = .5; for (let i = 0; i < o; i++) { s += a * n(x * p, y * p, p); p *= 2; a *= .5; } return s; };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N, v = y / N, q = (y * N + x) * 4; d[q] = f(u, v, 6, 6) * 255; d[q + 1] = f(u, v, 40, 3) * 290; d[q + 2] = Math.random() * 255; d[q + 3] = 255; }
+  const t = new T.DataTexture(d, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+const grain = { value: concrete() };
+const dims = {}, MIRROR = 384; let mirror;
+function shell() {
+  const floor = new Reflector(new T.PlaneGeometry(30, 22), {
+    textureWidth: MIRROR, textureHeight: MIRROR, clipBias: .001, multisample: 0,
+    shader: {
+      uniforms: { dim: { value: 1 }, fade: { value: 9 }, beam: { value: 0 }, grain: { value: null }, color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
+      vertexShader: 'uniform mat4 textureMatrix;varying vec4 vUv;varying vec3 vW;void main(){vUv=textureMatrix*vec4(position,1.);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+      fragmentShader: `uniform float dim;uniform float fade;uniform float beam;uniform sampler2D tDiffuse;uniform sampler2D grain;varying vec4 vUv;varying vec3 vW;
+void main(){vec2 p=vW.xz;vec3 gr=texture2D(grain,p*.2).rgb;float c=gr.r,g=texture2D(grain,p*.31).g,sp=texture2D(grain,p*.9).b;
+vec3 d=vec3(.020,.0205,.022)*(.55+.9*c)*(.8+.35*g)*(.92+.16*sp);
+float pool=exp(-dot(p*vec2(.24,.34),p*vec2(.24,.34)));d*=.35+2.3*pool;
+vec3 v=normalize(cameraPosition-vW);float fr=.05+.95*pow(1.-max(v.y,0.),4.);
+vec2 uv=vUv.xy/vUv.w;float r=.0016+.0075*smoothstep(.35,.7,c);vec3 s=vec3(0.);float W=0.;float lod=log2(float(textureSize(tDiffuse,0).x)*r*2.1);
+for(int i=-1;i<=1;i++)for(int k=-1;k<=1;k++){float w=exp(-float(i*i)*.5-float(k*k)*.4);s+=min(textureLod(tDiffuse,uv+vec2(float(i)*1.6,float(k)*2.6)*r,lod).rgb,vec3(3.))*w;W+=w;}
+s/=W;
+// soft contact shadow under the car and tyres
+vec2 e=abs(p)-vec2(2.1,.72);float sd=length(max(e,0.))+min(max(e.x,e.y),0.);float sh=1.-.93*smoothstep(.55,-.25,sd);
+vec2 w=abs(p)-vec2(1.348,.86);float t=1.-.75*exp(-dot(w*vec2(5.,6.),w*vec2(5.,6.)));
+d*=dim;for(int i=0;i<2;i++){vec2 b=p-vec2(2.35,i==0?.7:-.7);float a=max(b.x,0.);float wd=.22+a*.34;d+=beam*vec3(.80,.9,1.)*.16*smoothstep(0.,.9,b.x)*exp(-a*.55)*exp(-b.y*b.y/(wd*wd))*(.7+.5*c);}
+vec3 o=d*sh*t+s*(.16+.75*fr)*mix(.55,1.,sh);
+float f=smoothstep(fade,fade+10.,length(vW-cameraPosition));gl_FragColor=vec4(mix(o,vec3(.0015),f),1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`,
+    },
+  });
+  floor.rotation.x = -Math.PI / 2; floor.renderOrder = 2;   // drawn after the car, so hidden floor costs nothing
+  // the floor's reflection is soft: in motion, redraw it every other frame
+  const reflect = floor.onBeforeRender; let odd = false;
+  floor.onBeforeRender = (...a) => { odd = !odd; if (still || boot || odd) reflect.apply(floor, a); }; dims.floor = floor.material.uniforms; dims.floor.grain.value = grain.value;
+  mirror = floor.getRenderTarget(); mirror.texture.generateMipmaps = true; mirror.texture.minFilter = T.LinearMipmapLinearFilter;
+  scene.add(floor);
+  const wall = new T.ShaderMaterial({
+    uniforms: { dim: { value: 1 }, grain },
+    vertexShader: 'varying vec3 vW;varying vec2 vU;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: `uniform float dim;uniform sampler2D grain;varying vec3 vW;varying vec2 vU;
+void main(){vec2 p=vec2(vW.x+vW.z,vW.y);float c=texture2D(grain,p*vec2(.11,.17)).r,g=texture2D(grain,p*.2).g;
+vec2 q=abs(fract(p/vec2(2.4,1.6))-.5);float j=smoothstep(.5,.494,q.x)*smoothstep(.5,.491,q.y);
+float l=exp(-pow((vW.y-2.4)*.85,2.))*.9+.12;
+vec3 o=vec3(.034,.036,.041)*(.45+1.*c)*(.8+.4*g)*mix(.35,1.,j)*l*exp(-abs(vW.x)*.13);
+gl_FragColor=vec4(o*dim,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`,
+  });
+  dims.wall = wall.uniforms;
+  for (const [z, ry] of [[4.6, Math.PI], [-9, 0]]) { const w = new T.Mesh(new T.PlaneGeometry(26, 4.6), wall); w.position.set(0, 2.3, z); w.rotation.y = ry; w.renderOrder = 1; scene.add(w); }
+  for (const x of [-9, 10]) { const w = new T.Mesh(new T.PlaneGeometry(14, 4.6), wall); w.position.set(x, 2.3, -2.2); w.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; w.renderOrder = 1; scene.add(w); }
+  const tube = new T.MeshBasicMaterial({ color: new T.Color(0xeef3ff).multiplyScalar(5), fog: false }), rail = new T.MeshStandardMaterial({ color: 0x08080a, roughness: .7 });
+  dims.tube = tube;
+  for (const [x, z] of [[2.7, 4.35], [-2.7, 4.35]]) {
+    const t = new T.Mesh(new T.CapsuleGeometry(.022, 3.6, 4, 10), tube); t.rotation.z = Math.PI / 2; t.position.set(x, 2.36, z);
+    const r = new T.Mesh(new T.BoxGeometry(3.9, .07, .13), rail); r.position.set(x, 2.42, z); scene.add(t, r);
+  }
+  // tool cabinet
+  const steel = new T.MeshStandardMaterial({ color: 0x15161a, metalness: .6, roughness: .42 }), lip = new T.MeshStandardMaterial({ color: 0x6d7076, metalness: 1, roughness: .3 });
+  const cab = new T.Group(), b = (w, h, d, x, y, z, m) => { const k = new T.Mesh(new T.BoxGeometry(w, h, d), m); k.position.set(x, y, z); cab.add(k); };
+  for (let i = 0; i < 2; i++) { b(1.25, 1.02, .55, i * 1.3, .6, 0, steel); for (let r = 0; r < 5; r++) { b(1.17, .165, .02, i * 1.3, .2 + r * .19, -.28, steel); b(1.0, .014, .03, i * 1.3, .26 + r * .19, -.297, lip); } }
+  b(2.65, .05, .6, .65, 1.14, 0, lip); cab.position.set(3.6, 0, 4.1); scene.add(cab);
+}
+
+// ---------- car
+const LAMP = { x: 2.02, y: .53, z: .72 }, glows = [];
+const hinge = {}, parts = {};
+const toggle = $('#toggle');
+async function car() {
+  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('./model/apollo.glb?v=23', import.meta.url).href, e => progress(.12 + .63 * Math.min(1, e.loaded / (e.total || 3977004))));
+  const root = new T.Group(), sub = {};
+  const grp = (n, x, y, z) => { const p = new T.Group(); p.position.set(x, y, z); root.add(p); const c = new T.Group(); c.position.set(-x, -y, -z); p.add(c); sub[n] = c; hinge[n] = p; };
+  grp('body', 0, 0, 0); grp('doorL', 0, 1.13, -.1); grp('doorR', 0, 1.13, .1); grp('cover', -.32, 1.12, 0);
+  const wheel = new T.Group(), meshes = [];
+  g.scene.traverse(o => { if (o.isMesh) meshes.push(o); });
+  for (const o of meshes) {
+    let n = o; while (!n.name.includes('.') && !/^(body|door|cover|wheel)/.test(n.name) && n.parent) n = n.parent;
+    const [, a, b] = n.name.match(/^(body|doorL|doorR|cover|wheel)\.?(.+)$/);
+    o.material = MATS[b.replace(/_\d+$/, '')]; o.frustumCulled = a !== 'body';
+    o.renderOrder = o.material.transparent ? 2 : b === 'paint' ? -2 : b === 'trim' || b === 'black' || b === 'metal' ? 0 : -1;
+    if (a === 'body' && /^(trim|black|metal|frit|badge|display|grip|hose|tank|spring|plenum|airbox|mesh)$/.test(b)) o.layers.set(1);
+    (a === 'wheel' ? wheel : sub[a]).add(o);
+  }
+  // brake: drilled disc, hat and caliper
+  const disc = new T.MeshStandardMaterial({ color: 0x77797d, metalness: .8, roughness: .36 }), cal = new T.MeshPhysicalMaterial({ color: 0xa3070c, roughness: .35, clearcoat: 1 }), dark = new T.MeshStandardMaterial({ color: 0x0a0a0b });
+  const sh = new T.Shape().absarc(0, 0, .218, 0, Math.PI * 2), hole = (r, a, q, n = 10) => sh.holes.push(new T.Path(Array.from({ length: n }, (_, i) => new T.Vector2(Math.cos(a) * r + Math.cos(-i / n * Math.PI * 2) * q, Math.sin(a) * r + Math.sin(-i / n * Math.PI * 2) * q))));
+  hole(0, 0, .1, 48); for (let i = 0; i < 48; i++) hole(.132 + (i % 4) * .021, i * Math.PI / 24, .0042);
+  const dg = new T.ExtrudeGeometry(sh, { depth: .03, bevelEnabled: false, curveSegments: 48 }), hat = new T.CylinderGeometry(.1, .1, .04, 40).rotateX(Math.PI / 2);
+  const cs = new T.Shape(); cs.absarc(0, 0, .238, -.6, .6); cs.absarc(0, 0, .15, .56, -.56, true);
+  const cg = new T.ExtrudeGeometry(cs, { depth: .085, bevelSize: .011, bevelThickness: .011, bevelSegments: 5, curveSegments: 28 });
+  const pc = new T.CylinderGeometry(.021, .023, .012, 32).rotateX(Math.PI / 2), pn = new T.CylinderGeometry(.007, .007, .008, 6).rotateX(Math.PI / 2);
+  for (const [x, z] of [[1.348, 1], [1.348, -1], [-1.348, 1], [-1.348, -1]]) {
+    const w = new T.Group(), k = wheel.clone(), hold = new T.Group();
+    k.position.x = 1.305; hold.add(k); hold.rotation.y = -Math.PI / 2; w.add(hold);
+    const d = new T.Mesh(dg, disc), ht = new T.Mesh(hat, dark), c = new T.Mesh(cg, cal);
+    for (const a of [-.36, 0, .36]) { const q = new T.Mesh(pc, cal); q.position.set(Math.cos(a) * .197, Math.sin(a) * .197, .1); c.add(q); }
+    for (const a of [-.54, .54]) { const q = new T.Mesh(pn, disc); q.position.set(Math.cos(a) * .197, Math.sin(a) * .197, .099); c.add(q); }
+    const back = new T.Mesh(new T.CircleGeometry(.215, 48), dark); back.position.z = -.14; w.add(back);
+    d.position.z = -.135; ht.position.z = -.115; c.position.z = -.165; c.rotation.z = (x > 0) === (z > 0) ? Math.PI * .95 : .05; w.add(d, ht, c);
+    w.position.set(x, .355, z * .97); if (z < 0) w.rotation.y = Math.PI;
+    root.add(w);
+  }
+  const m = o => new T.MeshStandardMaterial(o);
+  const v12 = buildEngine(T, {
+    cast: m({ color: 0x34363a, metalness: .75, roughness: .55 }), alloy: m({ color: 0x8d9095, metalness: 1, roughness: .33 }), cover: m({ color: 0x7c0b0e, metalness: .35, roughness: .42 }),
+    black: m({ color: 0x0d0d0f, roughness: .5 }), accent: m({ color: 0x2b2d31, metalness: .6, roughness: .4 }), bolt: m({ color: 0xc2c5ca, metalness: 1, roughness: .24 }), loom: m({ color: 0x0b0b0c, roughness: .75 }), exhaust: MATS.exhaustPlain,
+  });
+  v12.traverse(o => o.layers.set(1)); sub.body.add(v12); parts.v12 = v12;
+  await document.fonts?.load('600 40px Saira').catch(() => {});
+  const cab = buildCabin(T, {
+    leather: new T.MeshPhysicalMaterial({ color: 0xa50a10, roughness: .5, sheen: .4, sheenRoughness: .5, sheenColor: new T.Color(0xff6a60) }), suede: m({ color: 0x0b0b0c, roughness: .95 }), stitch: m({ color: 0x2a0204, roughness: .8 }),
+    carbon: phyPlain({ color: 0x121316, metalness: .45, roughness: .42, clearcoat: 1, clearcoatRoughness: .05 }), chrome: m({ color: 0xc9ccd0, metalness: 1, roughness: .2 }), gloss: m({ color: 0x060607, roughness: .15 }), dark: m({ color: 0x0c0c0e, metalness: .4, roughness: .5 }), anod: m({ color: 0xb00c10, metalness: .85, roughness: .24 }),
+  });
+  cab.traverse(o => o.layers.set(1)); sub.body.add(cab); parts.lit = cab.userData.lit.map(x => [x, x.color.clone()]);
+  // headlights: glow, and a beam each
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c2 = cv.getContext('2d'), gr = c2.createRadialGradient(128, 128, 0, 128, 128, 128);
+  for (const [k, a] of [[0, 1], [.05, .9], [.13, .34], [.32, .1], [.65, .025], [1, 0]]) gr.addColorStop(k, `rgba(226,238,255,${a})`);
+  c2.fillStyle = gr; c2.fillRect(0, 0, 256, 256);
+  const map = new T.CanvasTexture(cv); map.colorSpace = T.SRGBColorSpace;
+  for (const z of [-1, 1]) {
+    const mk = (w, h, y, x) => { const g = new T.Sprite(new T.SpriteMaterial({ map, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, fog: false })); g.scale.set(w, h, 1); g.position.set(x, y, z * LAMP.z); g.visible = false; root.add(g); return g; };
+    glows.push([mk(1.15, 1.15, LAMP.y, LAMP.x), .95], [mk(3.4, .13, LAMP.y, LAMP.x), .55], [mk(.26, .26, LAMP.y, LAMP.x), 1]);
+  }
+  scene.add(root);
+}
+
+// ---------- the scroll: 0 closed, 1 open, 2 interior, 3 nose-on in the dark
+const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * t * (t * (t * 6 - 15) + 10); };
+let j = 0, jFrom = 0, jTo = 0, j0 = 0, jMs = 2600, scrub = null, o = 0, dirty = 3, dark = 0, night = 0, chapter = -1;
+const wake = () => { dirty = 3; };
+const TEXT = [
+  ['Step inside the garage', 'Scroll to open the car and look around, or drag to turn it.', 'Open the car'],
+  ['Step inside the garage', 'Pick a card for a closer look, or keep scrolling.', 'Close the car'],
+  ['The interior', 'Red seats fixed to a bare carbon tub, facing a racing wheel.', 'Back to car'],
+  ['', '', 'Back to car'],
+];
+function label() {
+  const at = scrub ?? jTo, c = at > 2.5 ? 3 : at > 1.5 ? 2 : at > .5 ? 1 : 0;
+  if (c === chapter) return;
+  const was = chapter; chapter = c; toggle.textContent = TEXT[c][2]; document.body.classList.toggle('finale', c === 3);
+  const box = $('#intro'), put = () => { box.firstElementChild.textContent = TEXT[c][0]; box.lastElementChild.textContent = TEXT[c][1]; };
+  if (was < 0 || calm) return put();
+  if (document.body.classList.contains('focus')) return put();
+  box.animate([{ opacity: 1 }, { opacity: 0 }], 160).onfinish = () => { if (chapter === c) put(); box.animate([{ opacity: 0 }, { opacity: 1 }], 380); };
+}
+function go(to, ms) { scrub = null; jFrom = j; jTo = to; j0 = performance.now(); jMs = ms ?? Math.max(1400, Math.abs(to - j) * 2600); label(); wake(); }
+const press = () => go(jTo > 0 || j > .5 ? (chapter === 1 ? 0 : 1) : 1);
+let rest = 0;
+function push(d) {
+  if (current || $('#stack').open || !document.body.classList.contains('ready')) return;
+  scrub = Math.min(3, Math.max(0, (scrub ?? j) + d)); jTo = scrub; label(); wake();
+  // once scrolling stops, ease on to the nearest stop so nothing is left half way
+  clearTimeout(rest); rest = setTimeout(() => { const n = Math.round(scrub ?? j); if (scrub !== null && Math.abs(scrub - n) > .002) { scrub = n; jTo = n; label(); wake(); } }, 420);
+}
+const BLINK = [[0, 0], [.35, 0], [.38, 1], [.5, 1], [.54, .04], [.72, .04], [.75, 1], [.87, 1], [.92, .04], [1.2, .04], [1.7, 1], [9, 1]];
+function lamps(t) { let i = 0; while (i < BLINK.length - 2 && t > BLINK[i + 1][0]) i++; const [a, x] = BLINK[i], [b, y] = BLINK[i + 1]; return x + (y - x) * Math.min(1, Math.max(0, (t - a) / (b - a))); }
+let lit = -1;
+function pose(now) {
+  const was = j;
+  if (scrub !== null) { j += (scrub - j) * (calm ? 1 : .075); if (Math.abs(scrub - j) < .0008) j = scrub; }
+  else { const t = calm ? 1 : Math.min(1, (now - j0) / jMs); j = jFrom + (jTo - jFrom) * (Math.abs(jTo - jFrom) > 1.01 ? t * t * (3 - 2 * t) : t); }
+  const s = boot ? (now - boot) / 1000 : 9;
+  if (boot && !lifted && warm <= 0) { lifted = true; document.body.classList.add('lights'); fly(null, DROP); }
+  if (boot && s > DROP / 1000 - .5) document.body.classList.add('ready');
+  if (boot && s > DROP / 1000 + .3) { boot = 0; drawn = false; }
+  // blackout is tied to the scroll; the blink starts once it is dark
+  dark = boot ? 0 : smooth(2.72, 2.96, j);
+  const end = j > 2.93 && !current;
+  if (end && !night) night = now; if (!end && j < 2.9) night = 0;
+  const L = boot ? 1 - smooth(1, 2.2, s) : night ? (calm ? 1 : lamps((now - night) / 1000)) : 0, busy = boot || (night && now - night < 2600);
+  document.body.classList.toggle('lit', !!night && now - night > (calm ? 0 : 1250));
+  if (j === was && !busy && L === lit && drawn) return false;
+  drawn = true; lit = L;
+  o = j <= 1 ? j : 1 - smooth(2.3, 2.8, j);
+  parts.v12.visible = o > .3;
+  hinge.doorL.rotation.x = (j > 1 ? o : smooth(0, .66, o)) * 1.36;
+  hinge.doorR.rotation.x = -(j > 1 ? o : smooth(.1, .76, o)) * 1.36;
+  swing();
+  const day = 1 - dark;
+  scene.environmentIntensity = .012 + .988 * day + L * .035;
+  key.intensity = 70 * day;
+  lightFill();
+  dims.floor.dim.value = .02 + .98 * day; dims.floor.beam.value = L; dims.wall.dim.value = .015 + .985 * day;
+  dims.tube.color.set(0xeef3ff).multiplyScalar(5 * day * day);
+  MATS.lamp.emissiveIntensity = 2.4 * day + 14 * L; MATS.clear.emissiveIntensity = L * 1.1; MATS.tail.emissiveIntensity = .7 * day; MATS.redglass.emissiveIntensity = .35 * day;
+  for (const [m, c] of parts.lit) m.color.copy(c).multiplyScalar(day);
+  for (const [g, k] of glows) { g.visible = L > .01; g.material.opacity = L * k; }
+  return true;
+}
+// the cover stands fully upright for the engine view so the bay is clear from above
+const swing = () => { hinge.cover.rotation.z = -(j > 1 ? o : smooth(.36, 1, o)) * (.8 + .82 * bayMix * bayMix * (3 - 2 * bayMix)); };
+let drawn = false, tailMix = 0, bayMix = 0, boot = 0, lifted = false;
+function lightFill() {
+  if (dark > .5) { fill.position.copy(AT.nose); fill.intensity = Math.max(0, lit) * 1.6; return; }
+  if (tailMix > .5) { fill.position.copy(AT.tail); fill.intensity = (tailMix - .5) * 34 * (1 - dark); return; }
+  fill.position.lerpVectors(AT.cabin, AT.bay, bayMix);
+  fill.intensity = (smooth(.15, .7, o) * (3 + 1.6 * smooth(1.2, 2, j)) * (1 - bayMix) + smooth(.5, 1, o) * 12 * bayMix) * (1 - dark) * Math.max(0, 1 - tailMix * 2);
+}
+
+// ---------- camera: target point + orbit, eased between shots
+let vw, vh, current = null, t0 = 0, dur = 1, from, to, shot, yaw = 0, pitch = 0, ty = 0, tp = 0, settled = false;
+const HOME = { eye: V(3.75, 1.42, -5.5), look: V(-.02, .62, 0) };
+const HOME_TALL = { eye: V(5.35, 1.75, -3.7), look: V(-.02, .62, 0) };
+const narrow = () => vw / vh < 1;
+function home() {
+  // step back until the whole car fits
+  const H = narrow() ? HOME_TALL : HOME, d = H.eye.clone().sub(H.look), f = Math.max(1, (narrow() ? 1.26 : 1.52) / (vw / vh));
+  return { eye: HOME.look.clone().addScaledVector(d, f), look: HOME.look.clone().add(V(0, narrow() ? .1 : .02, 0)), sx: 0, sy: narrow() ? -.03 : 0 };
+}
+function partShot(p) {
+  const d = p.eye.clone().sub(p.look), f = !narrow() ? 1 : p.fov ? 1.05 : ({ front: 2.3, wing: 2.4 })[p.id] ?? 1.28;
+  return { eye: p.look.clone().addScaledVector(d, f), look: p.look.clone(), sx: narrow() ? 0 : -.05, sy: narrow() ? .1 : .03, fov: p.fov && (narrow() ? p.fov * 1.25 : p.fov) };
+}
+const INTERIOR = { eye: V(-.2, .985, .02), look: V(.55, .6, .07), fov: 68 }, NOSE = { eye: V(6.1, .8, -.62), look: V(1.2, .68, 0) };
+const wide = p => { const f = narrow() ? 1.2 : 1; return { eye: p.look.clone().add(p.eye.clone().sub(p.look).multiplyScalar(f)), look: p.look.clone(), sx: 0, sy: 0, fov: p.fov }; };
+function mix(a, b, e) {
+  const look = a.look.clone().lerp(b.look, e), fov = (a.fov ?? 30) + ((b.fov ?? 30) - (a.fov ?? 30)) * e, A = new T.Spherical().setFromVector3(a.eye.clone().sub(a.look)), B = new T.Spherical().setFromVector3(b.eye.clone().sub(b.look));
+  let dt = B.theta - A.theta; dt = Math.atan2(Math.sin(dt), Math.cos(dt));
+  return { look, fov, eye: look.clone().add(V(0, 0, 0).setFromSphericalCoords(A.radius * (B.radius / A.radius) ** e, A.phi + (B.phi - A.phi) * e, A.theta + dt * e)), sx: a.sx + (b.sx - a.sx) * e, sy: a.sy + (b.sy - a.sy) * e };
+}
+function nose() {
+  const n = wide(NOSE), f = Math.max(1, .95 / (vw / vh)); n.eye.sub(n.look).multiplyScalar(f / (narrow() ? 1.2 : 1)).add(n.look); n.sy = narrow() ? -.05 : -.09; return n;
+}
+// the opening shot: straight above the car, which lies along the longer side of the screen
+const DROP = 2600;
+function above() {
+  const tall = narrow(), look = V(-.02, .5, 0), h = 5.6, need = tall ? Math.max(5.7, 2.9 / (vw / vh)) : Math.max(3.1, 6.2 / (vw / vh));
+  return { look, eye: look.clone().add(V(0, 0, 0).setFromSphericalCoords(h, .19, tall ? Math.PI / 2 : Math.PI)), sx: 0, sy: 0, fov: 2 * Math.atan(need / 2 / (h - .5)) * 180 / Math.PI };
+}
+function story() {
+  if (j <= 1.04) return home();
+  // phones widen the lens instead of stepping back: there is a bulkhead behind the seats
+  const k = { eye: INTERIOR.eye.clone(), look: INTERIOR.look.clone(), sx: 0, sy: narrow() ? .06 : 0, fov: narrow() ? 88 : INTERIOR.fov }; if (narrow()) k.look.z = .15;
+  if (j <= 2) return mix(home(), k, smooth(1.04, 1.96, j));
+  return mix(k, nose(), smooth(2.04, 2.86, j));
+}
+const ease = t => t < .5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2;
+// a null target means: follow the scroll
+function fly(s, ms) { from = shot; to = s; t0 = performance.now(); dur = calm ? 1 : ms; ty = tp = 0; wake(); }
+const sph = new T.Spherical(), tmp = V(0, 0, 0);
+function place(now) {
+  const t = Math.min(1, (now - t0) / dur), e = ease(t);
+  const dest = to ?? story();
+  shot = t < 1 && from ? mix(from, dest, e) : dest;
+  const look = shot.look; sph.setFromVector3(tmp.copy(shot.eye).sub(look));
+  yaw += (ty - yaw) * .12; pitch += (tp - pitch) * .12;
+  sph.theta += yaw; sph.phi = Math.min(1.53, Math.max(.18, sph.phi + pitch));
+  camera.position.copy(look).add(tmp.setFromSpherical(sph));
+  camera.position.y = Math.max(.12, camera.position.y);
+  camera.lookAt(look); camera.fov = shot.fov ?? 30;
+  const far = Math.max(9, camera.position.distanceTo(look) + 3); scene.fog.near = far; scene.fog.far = far + 11; dims.floor.fade.value = far;
+  camera.setViewOffset(vw, vh, shot.sx * vw, shot.sy * vh, vw, vh);
+  return t < 1 || Math.abs(ty - yaw) + Math.abs(tp - pitch) > .0004;
+}
+function resize() {
+  vw = innerWidth; vh = innerHeight; renderer.setSize(vw, vh); camera.aspect = vw / vh; camera.updateProjectionMatrix();
+  from = null; to = current ? partShot(current) : boot && !lifted ? above() : null; shot = to ?? story(); if (tags[0].el.isConnected) measure(); wake();
+}
+
+// ---------- interface
+function open(p) {
+  if (jTo !== 1 || j !== 1) go(1, 1700);
+  current = p; document.body.classList.add('focus');
+  $('#pt').textContent = p.name; $('#pd').textContent = p.text;
+  history.replaceState(null, '', '#' + p.id);
+  fly(partShot(p), 1250);
+}
+function back() { if (!current) return; current = null; document.body.classList.remove('focus'); history.replaceState(null, '', location.pathname); fly(null, 1150); }
+const step = d => open(PARTS[(PARTS.indexOf(current) + d + PARTS.length) % PARTS.length]);
+// callouts: a thin line from the part to a small card
+const NS = 'http://www.w3.org/2000/svg', wires = document.createElementNS(NS, 'svg'), tags = [];
+wires.id = 'wires'; wires.setAttribute('aria-hidden', 'true');
+function callout(d, part, main) {
+  const el = document.createElement(main ? 'button' : 'div'); el.className = 'card';
+  el.append(Object.assign(document.createElement('b'), { textContent: d.name }), Object.assign(document.createElement('small'), { textContent: d.fact }));
+  if (main) el.onclick = () => open(part);
+  const g = document.createElementNS(NS, 'g'), l = document.createElementNS(NS, 'path'), c = document.createElementNS(NS, 'circle');
+  l.setAttribute('pathLength', '1'); c.setAttribute('r', '3.5'); g.append(l, c); wires.append(g);
+  tags.push({ ...d, el, g, l, c, part, main });
+}
+for (const p of PARTS) { callout(p, p, true); for (const n of p.notes) callout(n, p, false); }
+function measure() { for (const t of tags) { t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; } }
+function pins(moving) {
+  const ready = document.body.classList.contains('ready') && !moving, tall = narrow() || vw <= 700;
+  for (const t of tags) {
+    const seen = t.main ? !current && j > .95 && j < 1.05 && (t.at.z > -.2 || camera.position.z < .4) : o > .97 && (current === t.part || (!current && t.part.id === 'cockpit' && j > 1.95 && j < 2.05));
+    const on = ready && seen;
+    if (on !== t.on) { t.on = on; t.el.classList.toggle('on', on); t.g.classList.toggle('on', on); if (t.main) t.el.tabIndex = on ? 0 : -1; }
+    if (!on) continue;
+    tmp.copy(t.at).project(camera);
+    const x = (tmp.x + 1) / 2 * vw, y = (1 - tmp.y) / 2 * vh, s = t.slot[tall ? 1 : 0];
+    const m = tall ? 14 : 24, cx = Math.min(Math.max(s[0] * vw, m), vw - t.w - m), cy = s[1] * vh;
+    t.el.style.transform = `translate(${cx}px,${cy}px)`;
+    // leave the card from the edge nearest the part, with one short level run before the diagonal
+    let d;
+    if (x > cx + t.w + 20 || x < cx - 20) { const right = x > cx, ex = right ? cx + t.w : cx, ey = cy + t.h / 2, k = Math.min(26, Math.abs(x - ex) * .4) * (right ? 1 : -1); d = `M${x} ${y}L${ex + k} ${ey}L${ex} ${ey}`; }
+    else { const ex = Math.min(Math.max(x, cx + 18), cx + t.w - 18), up = y < cy; d = `M${x} ${y}L${ex} ${up ? cy : cy + t.h}`; }
+    t.l.setAttribute('d', d); t.c.setAttribute('cx', x); t.c.setAttribute('cy', y);
+  }
+}
+
+let slow = 0, last = 0, idle = 0, warm = 4;
+function setRatio(v) { if (renderer.getPixelRatio() !== v) renderer.setPixelRatio(v); }
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (warm > 0 && boot) { warm--; boot = now; }   // the lights wait for the first frames
+  const b = pose(now) || j !== (scrub ?? jTo), a = place(now), m = current?.id === 'engine' ? 1 : 0, k = current?.id === 'wing' ? 1 : 0;
+  if (Math.abs(bayMix - m) > .002) { bayMix += (m - bayMix) * .08; lightFill(); swing(); dirty = 2; }
+  if (Math.abs(tailMix - k) > .002) { tailMix += (k - tailMix) * .08; lightFill(); dirty = 2; }
+  if (a || b) dirty = 2;
+  if (dirty <= 0) {
+    // at rest: one supersampled frame, then stop drawing
+    last = 0;
+    if (!still && ++idle > 5) { still = true; setRatio(sharp()); mirror.setSize(2048, 2048); renderer.render(scene, camera); pins(false); }
+    return;
+  }
+  dirty--; idle = 0;
+  if (still) { still = false; mirror.setSize(MIRROR, MIRROR); }
+  setRatio(ratio);
+  renderer.render(scene, camera);
+  pins(now - t0 < dur * .8);
+  if (last && now - last < 300) { slow = slow * .92 + (now - last) * .08; if (slow > 34 && ratio > lowest) { ratio = Math.max(lowest, ratio - .15); slow = 16; } }
+  last = now;
+}
+
+const progress = v => dispatchEvent(new CustomEvent('garage-load', { detail: v }));
+export async function start() {
+  progress(.12); shell(); await car(); resize(); progress(.8);
+  await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 6000))]); progress(.94);
+  place(performance.now()); renderer.render(scene, camera); progress(1); await new Promise(r => setTimeout(r, 350));
+  $('#stage').replaceChildren(canvas); $('#pins').append(wires, ...tags.map(t => t.el)); measure(); document.fonts?.ready.then(() => { measure(); wake(); });
+  document.body.classList.add('three');
+  toggle.onclick = press; label();
+  const stage = $('#stage'); let down = null, moved = false;
+  addEventListener('wheel', e => push(e.deltaY * (e.deltaMode ? 30 : 1) / 900), { passive: true });
+  stage.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, axis: null }; moved = false; stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener('pointermove', e => {
+    if (!down) return;
+    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    if (!moved && Math.hypot(dx, dy) < 5) return;
+    if (!moved) down.axis = e.pointerType === 'touch' && !current && Math.abs(dy) > Math.abs(dx) ? 'open' : 'orbit';
+    moved = true; down.x = e.clientX; down.y = e.clientY;
+    if (down.axis === 'open') push(-dy / 300);
+    else { const m = current ? .75 : 9; ty = Math.max(-m, Math.min(m, ty - dx / vw * 3.4)); tp = Math.max(-.7, Math.min(.3, tp - dy / vh * 1.6)); wake(); }
+  });
+  stage.addEventListener('pointerup', () => { if (down && !moved && !current) press(); down = null; });
+  stage.addEventListener('pointercancel', () => { down = null; });
+  addEventListener('resize', resize);
+  addEventListener('keydown', e => { if (!current || $('#stack').open) return; if (e.key === 'Escape') back(); if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); });
+  $('#back').onclick = back; $('#next').onclick = () => step(1); $('#stackbtn').onclick = () => $('#stack').showModal();
+  canvas.addEventListener('webglcontextlost', () => location.replace(location.pathname + '?no3d'));
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  await window.blinkHold?.();   // hand over while the preloader's headlights are on
+  if (calm) { fly(null, 1); document.body.classList.add('ready'); }
+  else { from = null; to = shot = above(); dur = 1; boot = performance.now(); drawn = false; pose(boot); place(boot); renderer.render(scene, camera); }
+  if (calm) document.body.classList.add('lights');   // otherwise the preloader goes once the view from above has been drawn
+  requestAnimationFrame(frame);
+}
+export const dbg = { T, scene, camera, MATS, renderer, mirror: () => mirror, dims, go, get j() { return j; }, get lit() { return lit; }, grab(x = 2) { setRatio(x); mirror.setSize(2048, 2048); renderer.render(scene, camera); still = true; return new Promise(r => canvas.toBlob(r, 'image/jpeg', .93)); }, set(e, l, k) { j = jFrom = jTo = k ?? j; scrub = null; drawn = false; from = null; to = shot = { eye: V(...e), look: V(...l), sx: 0, sy: 0 }; yaw = pitch = ty = tp = 0; wake(); } };

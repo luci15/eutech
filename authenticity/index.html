@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Genuine Product – EÜ TECH</title>
+<meta name="description" content="This is a genuine EÜ TECH product — authentic and verified, engineered in Germany.">
+<meta name="theme-color" content="#f3f0ea">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,300;0,400;0,500;0,600;1,700;1,800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f3f0ea; --bg2:#ebe6dd; --surface:#ffffff; --line:rgba(20,19,18,.09); --line2:rgba(20,19,18,.16);
+    --ink:#141312; --text:#3c3934; --muted:#6f6a63; --dim:#9a958d;
+    --orange:#fba506; --orangeInk:#a86300; --red:#db2f18; --ok:#16804d;
+    --paper:#fffdf8; --paper2:#f7f2e8; --ink2:#6c675f;
+    --pad:clamp(18px,5vw,56px); --max:1180px;
+    --mono:"IBM Plex Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--text);font-family:"Saira",system-ui,sans-serif;line-height:1.55;
+    -webkit-font-smoothing:antialiased;overflow-x:hidden}
+  a{color:inherit}
+  svg,img{display:block}
+  .wrap{max-width:var(--max);margin:0 auto;padding:0 var(--pad)}
+
+  /* ---------- Header ---------- */
+  header{position:sticky;top:0;z-index:30;background:rgba(243,240,234,.78);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px);
+    border-bottom:1px solid var(--line)}
+  header .wrap{display:flex;align-items:center;justify-content:space-between;height:66px}
+  .logo{display:block;text-decoration:none;color:var(--ink)}
+  .logo svg{width:clamp(120px,28vw,148px);height:auto}
+  header .tag{font-size:10px;font-weight:600;letter-spacing:.42em;text-transform:uppercase;color:var(--muted)}
+
+  /* ---------- Hero ---------- */
+  .hero{position:relative;isolation:isolate;overflow:hidden;padding:clamp(32px,7vh,84px) 0 clamp(56px,9vh,110px)}
+  .hero::before{content:"";position:absolute;z-index:-1;width:1000px;height:1000px;right:-260px;top:-300px;border-radius:50%;
+    background:radial-gradient(circle,rgba(251,165,6,.20) 0%,rgba(251,165,6,.06) 38%,transparent 66%)}
+  .hero::after{content:"";position:absolute;z-index:-1;inset:0;opacity:.55;
+    background-image:radial-gradient(rgba(20,19,18,.09) 1px,transparent 1.2px);background-size:22px 22px;
+    -webkit-mask-image:radial-gradient(ellipse 60% 70% at 72% 45%,#000,transparent 70%);mask-image:radial-gradient(ellipse 60% 70% at 72% 45%,#000,transparent 70%)}
+  .hero .wrap{display:grid;gap:clamp(32px,6vw,84px);align-items:center}
+  @media (min-width:940px){.hero .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);min-height:calc(100svh - 66px - 170px)}}
+
+  .eyebrow{display:inline-flex;align-items:center;gap:12px;font-size:12px;font-weight:600;letter-spacing:.3em;text-transform:uppercase;color:var(--muted)}
+  .ticks{display:inline-flex;gap:3px;transform:skewX(-16deg)}
+  .ticks b{display:block;width:5px;height:14px}
+  .ticks b:nth-child(1){background:var(--red)}.ticks b:nth-child(2){background:var(--orange)}
+  h1{margin-top:18px;font-style:italic;font-weight:800;text-transform:uppercase;color:var(--ink);
+    font-size:clamp(34px,4.8vw,62px);line-height:1.03;letter-spacing:-.005em;max-width:13ch}
+  h1 .w{display:inline-block;overflow:hidden;vertical-align:top;padding:0 .08em .1em 0;margin-right:-.08em}
+  h1 .w>span{display:inline-block;transform:translateY(108%);transition:transform 1.1s cubic-bezier(.16,1,.3,1);transition-delay:calc(.25s + var(--k) * .07s)}
+  .ready h1 .w>span{transform:none}
+  h1 em{font-style:inherit;padding:0 .06em;margin:0 -.03em;
+    background:linear-gradient(transparent 60%,rgba(251,165,6,.5) 60%,rgba(251,165,6,.5) 88%,transparent 88%) no-repeat 0 0/0% 100%;
+    transition:background-size 1.1s cubic-bezier(.65,0,.35,1) 1.05s}
+  .ready h1 em{background-size:100% 100%}
+  .lede{margin-top:20px;max-width:38ch;font-size:clamp(16px,1.5vw,19px);font-weight:300;color:var(--text)}
+  .lede strong{color:var(--ink);font-weight:600}
+  .facts{margin-top:28px;display:flex;flex-wrap:wrap;gap:10px 22px;list-style:none}
+  .facts li{display:flex;align-items:center;gap:9px;font-size:13.5px;font-weight:500;letter-spacing:.04em;color:var(--ink)}
+  .facts svg{width:18px;height:18px;padding:3px;border-radius:50%;background:rgba(22,128,77,.12);color:var(--ok);flex:none}
+
+  /* ---------- Certificate ---------- */
+  .stage{display:flex;justify-content:center}
+  .stick{width:min(540px,100%);perspective:1600px;opacity:0}
+  .ready .stick{animation:stick 1.05s cubic-bezier(.16,1,.3,1) .15s forwards}
+  @keyframes stick{
+    0%  {opacity:0;transform:translate3d(14px,-28px,0) scale(1.06) rotate(-3.5deg);filter:drop-shadow(0 34px 30px rgba(40,30,15,.22))}
+    35% {opacity:1}
+    100%{opacity:1;transform:none;filter:drop-shadow(0 0 0 rgba(40,30,15,0))}
+  }
+  .stick.settled{animation:none;opacity:1}
+  .cert{--rx:0deg;--ry:0deg;--mx:30%;--my:20%;position:relative;width:100%;border-radius:6px;
+    transform:rotateX(var(--rx)) rotateY(var(--ry));transition:transform .7s cubic-bezier(.2,.8,.2,1);
+    background:#fffefb;color:var(--ink);
+    box-shadow:0 0 0 1px rgba(20,19,18,.06),0 1px 2px rgba(40,30,15,.05),0 18px 40px -16px rgba(40,30,15,.22),0 40px 80px -40px rgba(168,99,0,.28)}
+  .cert.tracking{transition:transform .1s linear}
+  .paper{position:relative;overflow:hidden;border-radius:6px;text-align:center;
+    padding:clamp(34px,5.4vw,52px) clamp(24px,5vw,50px) clamp(30px,4.6vw,44px);
+    background:radial-gradient(ellipse 80% 50% at 50% 0%,rgba(251,165,6,.07),transparent 70%),linear-gradient(180deg,#fffefb,#fbf7ef)}
+  .waves{position:absolute;left:0;right:0;bottom:0;height:62%;width:100%;pointer-events:none;
+    -webkit-mask-image:linear-gradient(180deg,transparent,#000 35%,#000 70%,transparent);mask-image:linear-gradient(180deg,transparent,#000 35%,#000 70%,transparent)}
+  .waves path{fill:none;stroke:rgba(168,99,0,.09);stroke-width:.7}
+  .frame{position:absolute;inset:12px;border:1px solid rgba(20,19,18,.12);border-radius:3px;pointer-events:none}
+  .frame i{position:absolute;width:14px;height:14px;border-color:rgba(168,99,0,.55);border-style:solid}
+  .frame i:nth-child(1){left:-1px;top:-1px;border-width:1.5px 0 0 1.5px}
+  .frame i:nth-child(2){right:-1px;top:-1px;border-width:1.5px 1.5px 0 0}
+  .frame i:nth-child(3){left:-1px;bottom:-1px;border-width:0 0 1.5px 1.5px}
+  .frame i:nth-child(4){right:-1px;bottom:-1px;border-width:0 1.5px 1.5px 0}
+  .stripe{position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,var(--ink) 0 60%,var(--red) 60% 80%,var(--orange) 80%)}
+  .c-logo{position:relative;display:inline-block;color:var(--ink)}
+  .c-logo svg{width:clamp(130px,30vw,164px);height:auto;margin:0 auto}
+  .c-logo small{display:block;margin-top:7px;font-size:7.5px;letter-spacing:.5em;padding-left:.5em;color:var(--ink2);text-transform:uppercase;font-weight:600}
+  .c-title{position:relative;margin-top:clamp(22px,4vw,32px)}
+  .c-title small{display:block;font-size:11px;font-weight:600;letter-spacing:.46em;padding-left:.46em;text-transform:uppercase;color:var(--ink2)}
+  .c-title h2{margin-top:6px;font-style:italic;font-weight:800;text-transform:uppercase;color:var(--ink);
+    font-size:clamp(30px,4.6vw,44px);line-height:1;letter-spacing:.005em}
+  .c-rule{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;margin:16px auto 0}
+  .c-rule::before,.c-rule::after{content:"";height:1px;width:46px;background:linear-gradient(90deg,transparent,rgba(168,99,0,.6))}
+  .c-rule::after{transform:scaleX(-1)}
+  .c-rule b{width:6px;height:6px;transform:rotate(45deg);background:var(--orange)}
+  .c-text{position:relative;margin:16px auto 0;max-width:34ch;font-size:14.5px;line-height:1.6;color:var(--text)}
+  .c-text strong{color:var(--ink);font-weight:600}
+  .c-grid{position:relative;margin-top:clamp(22px,4vw,30px);display:grid;grid-template-columns:1fr 1fr;text-align:left;
+    border-top:1px solid rgba(20,19,18,.14);border-bottom:1px solid rgba(20,19,18,.14)}
+  .c-grid div{padding:14px 4px 14px 0}
+  .c-grid div:nth-child(odd){padding-right:16px;border-right:1px solid rgba(20,19,18,.1)}
+  .c-grid div:nth-child(even){padding-left:16px}
+  .c-grid div:nth-child(-n+2){border-bottom:1px solid rgba(20,19,18,.1)}
+  .c-grid dt{font-size:10px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--ink2)}
+  .c-grid dd{margin-top:5px;font-size:clamp(13px,3.5vw,15px);font-weight:600;color:var(--ink);line-height:1.3;white-space:nowrap}
+  .c-grid dd.mono{white-space:normal}
+  @media (max-width:420px){.c-grid div:nth-child(odd){padding-right:10px}.c-grid div:nth-child(even){padding-left:12px}.c-grid dd.ok svg{width:14px;height:14px}}
+  .c-grid dd.ok{color:var(--ok);display:flex;align-items:center;gap:6px}
+  .c-grid dd.ok svg{width:15px;height:15px;flex:none}
+  .c-grid dd.mono{font-family:var(--mono);font-weight:500;font-size:14px;letter-spacing:.02em;word-break:break-all}
+  .c-grid .hl{background:linear-gradient(transparent 58%,rgba(251,165,6,.5) 58%,rgba(251,165,6,.5) 92%,transparent 92%);padding:0 .1em;margin:0 -.1em}
+  .c-grid dd.none{color:#a8a39b;font-weight:400}
+  .c-foot{position:relative;margin-top:clamp(20px,3.6vw,28px);display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left}
+  .sig b{display:block;font-style:italic;font-weight:800;font-size:16px;color:var(--ink);letter-spacing:.02em}
+  .sig i{display:block;width:130px;height:1px;margin:7px 0;background:linear-gradient(90deg,rgba(20,19,18,.55),transparent)}
+  .sig span{display:block;max-width:22ch;font-size:9.5px;line-height:1.6;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--ink2)}
+  .seal{position:relative;width:96px;height:96px;flex:none;opacity:0}
+  .ready .seal{animation:seal .8s cubic-bezier(.16,1,.3,1) .95s forwards}
+  @keyframes seal{0%{opacity:0;transform:scale(.7) rotate(-25deg)}100%{opacity:1;transform:none}}
+  .seal svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 4px 8px rgba(120,70,0,.28))}
+  .seal .spin{transform-origin:50px 50px;animation:sealspin 40s linear infinite}
+  @keyframes sealspin{to{transform:rotate(360deg)}}
+  .glint{position:absolute;inset:0;pointer-events:none;mix-blend-mode:soft-light;
+    background:radial-gradient(ellipse 70% 55% at var(--mx) var(--my),rgba(255,255,255,.35),transparent 70%)}
+  .sweep{position:absolute;top:-20%;bottom:-20%;width:40%;left:-70%;pointer-events:none;transform:skewX(-18deg);
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);mix-blend-mode:soft-light}
+  .ready .sweep{animation:sweep 1.1s cubic-bezier(.45,0,.2,1) .8s forwards}
+  @keyframes sweep{to{left:140%}}
+  .peel{position:absolute;top:0;right:0;width:58px;height:58px;z-index:5;pointer-events:none;
+    background:linear-gradient(225deg,var(--bg) 0 50%,#e8e1d3 50%,#fffaf1 74%,#f1eadb 100%);
+    box-shadow:-3px 3px 6px rgba(40,30,15,.12);border-bottom-left-radius:5px}
+  .ready .peel{animation:peel .7s cubic-bezier(.33,1,.68,1) .62s forwards}
+  @keyframes peel{to{width:0;height:0;box-shadow:none}}
+
+  /* ---------- CTA ---------- */
+  .cta{padding:clamp(40px,8vh,88px) 0 clamp(40px,7vh,80px)}
+  .cta .wrap{max-width:1360px;padding:0 clamp(10px,2.2vw,28px)}
+  .panel{position:relative;overflow:hidden;isolation:isolate;border-radius:12px;background:#0b0b0b;display:flex;align-items:flex-end;
+    min-height:clamp(400px,44vw,460px);box-shadow:0 30px 60px -34px rgba(40,30,15,.55)}
+  .panel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 50%;z-index:-2;
+    transform:scale(1.06);transition:transform 1.8s cubic-bezier(.2,.7,.2,1)}
+  .panel.in img{transform:scale(1)}
+  .panel::before{content:"";position:absolute;inset:0;z-index:-1;
+    background:linear-gradient(180deg,rgba(8,8,8,.1) 0%,rgba(8,8,8,.6) 42%,rgba(8,8,8,.95) 100%)}
+  @media (min-width:760px){
+    .panel{align-items:center}
+    .panel::before{background:linear-gradient(90deg,rgba(8,8,8,.95) 0%,rgba(8,8,8,.8) 38%,rgba(8,8,8,.08) 80%)}
+  }
+  .panel .inner{padding:clamp(24px,4vw,48px);max-width:540px}
+  .panel .kicker{display:flex;align-items:center;gap:12px;font-size:11.5px;font-weight:600;letter-spacing:.34em;text-transform:uppercase;color:var(--orange)}
+  .panel .kicker i{display:flex;gap:3px}
+  .panel .kicker b{display:block;width:14px;height:3px;transform:skewX(-20deg)}
+  .panel .kicker b:nth-child(1){background:#f5f3ef}.panel .kicker b:nth-child(2){background:var(--red)}.panel .kicker b:nth-child(3){background:var(--orange)}
+  .panel h2{margin-top:16px;font-style:italic;font-weight:800;text-transform:uppercase;color:#f5f3ef;font-size:clamp(30px,4.6vw,52px);line-height:1.02}
+  .panel p{margin-top:16px;max-width:36ch;color:#cfc9bf;font-size:clamp(15px,1.5vw,17px)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:12px;margin-top:clamp(24px,4vh,34px);padding:17px 30px;border-radius:999px;
+    background:var(--orange);color:var(--ink);font-weight:700;font-size:13px;letter-spacing:.2em;text-transform:uppercase;text-decoration:none;
+    box-shadow:0 10px 22px -14px rgba(251,165,6,.5);transition:background .3s ease,transform .3s ease}
+  .btn svg{width:18px;height:18px;transition:transform .3s ease}
+  .btn:hover,.btn:focus-visible{background:#fff;transform:translateY(-2px);outline:none}
+  .btn:hover svg{transform:translateX(4px)}
+  .btn{white-space:nowrap}
+  @media (max-width:559px){.btn{width:100%;font-size:12px;letter-spacing:.14em;padding:17px 20px}}
+
+  /* ---------- Footer ---------- */
+  footer{border-top:1px solid var(--line);padding:clamp(26px,5vh,40px) 0 calc(24px + env(safe-area-inset-bottom))}
+  footer .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px}
+  footer .logo svg{width:clamp(120px,28vw,148px)}
+  .meta{font-size:13px;color:var(--muted)}
+  @media (max-width:560px){footer .wrap{flex-direction:column;align-items:flex-start}}
+
+  /* ---------- Reveal ---------- */
+  .rv{opacity:0;transform:translateY(14px);transition:opacity 1s ease,transform 1.1s cubic-bezier(.16,1,.3,1);transition-delay:calc(var(--i,0) * .09s + .15s)}
+  .rv.in{opacity:1;transform:none}
+
+  @media (max-width:939px){
+    .hero{padding-top:22px}
+    .stage{order:-1}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important}
+    .rv,.stick,.seal{opacity:1;transform:none}
+    h1 .w>span{transform:none}
+    .peel{display:none}
+    h1 em{background-size:100% 100%}
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="wm">
+      <g transform="matrix(1,0,0,-1,0,595.2756)">
+        <path fill="currentColor" d="M268.8982 348.9123H110.0463L95.2053 284.7844H229.5079L232.7142 298.5262H115.2683L117.9249 310.3441H230.3323L233.3554 323.3529H120.9481L123.6966 335.1708H265.8827ZM243.3413 311.1684C239.4935 294.77 247.9218 283.8682 264.3202 283.8682H282.551C298.9494 283.8682 312.4162 294.77 316.264 311.1684L320.436 329.262H303.5441L299.0409 309.886C297.4836 303.1982 291.9869 298.7093 285.2991 298.7093H268.4426C261.7551 298.7093 258.2739 303.1982 259.8313 309.886L264.3341 329.262H247.5133ZM383.0488 284.7844H399.9053L411.3567 334.0715H438.3819L441.8634 348.9123H370.8643L367.3831 334.0715H394.5002ZM434.0761 284.7844H568.3788L571.585 298.5262H454.1391L456.7958 310.3441H569.2031L572.2262 323.3529H459.8189L462.5674 335.1708H580.0133L583.2198 348.9123H448.9172ZM615.2102 349.8267C598.8869 349.7536 585.447 338.8822 581.754 322.5283L579.1887 311.1684C575.3412 294.77 583.7695 283.8682 600.1679 283.8682H624.3534C639.7441 283.8682 652.5697 293.5791 657.1502 308.4202H640.2022C638.0949 302.3739 632.9648 298.7093 627.01 298.7093H604.2903C597.6028 298.7093 594.2132 303.1982 595.679 309.886L598.8852 323.8109C600.3669 330.2467 605.1872 334.641 611.5034 334.9672ZM633.4407 334.9661C633.5073 334.9624 636.5991 334.9582 636.664 334.9536 641.9937 334.5763 644.7475 330.98 644.1415 325.0933H660.998C663.3337 339.7382 655.3593 349.4489 640.4477 349.8168 640.3569 349.8188 637.1563 349.8072 637.0642 349.8089ZM714.9569 284.7844H731.8134L746.6545 348.9123H729.798L724.1182 324.269H685.0001L690.6798 348.9123H673.8233L658.9823 284.7844H675.8388L681.5188 309.4279H720.6369ZM284.5012 335.1708H300.8812L304.0877 348.9123H287.5782Z"/>
+        <path fill="#db2f18" d="M304.035 335.1708H313.6552L316.8618 348.9123H307.112Z"/>
+        <path fill="#fba506" d="M316.3972 335.1708H321.3924L324.599 348.9123H319.4742Z"/>
+        <path fill="#db2f18" d="M614.2119 334.9661H623.8321L627.7147 349.8225H617.9649Z"/>
+        <path fill="#fba506" d="M626.2696 334.9661H631.2648L635.1474 349.8225H630.0227Z"/>
+      </g>
+      <path d="M95.2 327.1H731.8" stroke="#fba506" stroke-width="2.6" fill="none"/>
+    </g>
+  </defs>
+</svg>
+
+<header>
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="EÜ TECH home"><svg viewBox="90 240 660 92" aria-hidden="true"><use href="#wm"/></svg></a>
+    <span class="tag">Deutsche Präzision</span>
+  </div>
+</header>
+
+<main>
+  <section class="hero" aria-labelledby="h1">
+    <div class="wrap">
+      <div class="copy">
+        <div class="eyebrow rv" style="--i:0"><span class="ticks" aria-hidden="true"><b></b><b></b></span>Verified original</div>
+        <h1 id="h1"><span class="w"><span style="--k:0">This</span></span> <span class="w"><span style="--k:1">is</span></span> <span class="w"><span style="--k:2">a</span></span> <span class="w"><span style="--k:3"><em>genuine</em></span></span> <span class="w"><span style="--k:4">EÜ</span></span> <span class="w"><span style="--k:5">TECH</span></span> <span class="w"><span style="--k:6">product.</span></span></h1>
+        <p class="lede rv" style="--i:2">Authentic and verified by <strong>EÜ TECH</strong>. The part you are holding was engineered in Germany and is not a copy.</p>
+        <ul class="facts rv" style="--i:3">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Verified by EÜ TECH</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Engineered in Germany</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Not a copy</li>
+        </ul>
+      </div>
+
+      <div class="stage">
+        <div class="stick">
+          <article class="cert" id="cert" aria-labelledby="cert-title">
+            <div class="paper">
+              <span class="stripe" aria-hidden="true"></span>
+              <svg class="waves" id="waves" viewBox="0 0 540 300" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <span class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+
+              <div class="c-logo"><svg viewBox="90 240 660 92" aria-hidden="true"><use href="#wm"/></svg><small>Deutsche Präzision</small></div>
+
+              <div class="c-title">
+                <small>Certificate of</small>
+                <h2 id="cert-title">Authenticity</h2>
+              </div>
+              <div class="c-rule" aria-hidden="true"><b></b></div>
+              <p class="c-text">This product is a <strong>genuine EÜ TECH</strong> part, engineered in Germany and verified by the manufacturer.</p>
+
+              <dl class="c-grid">
+                <div><dt>Status</dt><dd class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 10"/></svg>Genuine product</dd></div>
+                <div><dt>Manufacturer</dt><dd><span class="hl">EÜ TECH, Germany</span></dd></div>
+                <div><dt>Serial / batch ID</dt><dd class="mono" id="sn">GER563-26</dd></div>
+                <div><dt>Checked on</dt><dd class="mono" id="dt">—</dd></div>
+              </dl>
+
+              <div class="c-foot">
+                <div class="sig"><b>EÜ TECH</b><i></i><span>Verified by the manufacturer</span></div>
+                <div class="seal" aria-hidden="true">
+                  <svg viewBox="0 0 100 100">
+                    <defs>
+                      <linearGradient id="foil" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0" stop-color="#ffe29a"/><stop offset=".35" stop-color="#f4b33c"/>
+                        <stop offset=".6" stop-color="#d98a00"/><stop offset=".85" stop-color="#ffd677"/><stop offset="1" stop-color="#e9a21f"/>
+                      </linearGradient>
+                      <radialGradient id="foilHi" cx=".32" cy=".26" r=".7">
+                        <stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/>
+                      </radialGradient>
+                      <path id="sealRing" d="M50,50 m-31,0 a31,31 0 1,1 62,0 a31,31 0 1,1 -62,0"/>
+                    </defs>
+                    <path id="burst" fill="url(#foil)"/>
+                    <circle cx="50" cy="50" r="39" fill="none" stroke="rgba(110,60,0,.35)" stroke-width=".8"/>
+                    <circle cx="50" cy="50" r="24" fill="url(#foil)" stroke="rgba(110,60,0,.35)" stroke-width=".8"/>
+                    <g class="spin">
+                      <text font-family="Saira" font-size="6.4" font-weight="700" fill="rgba(90,48,0,.75)">
+                        <textPath href="#sealRing" textLength="192" lengthAdjust="spacing">GENUINE · DEUTSCHE PRÄZISION · ORIGINAL ·</textPath>
+                      </text>
+                    </g>
+                    <text x="50" y="55.5" text-anchor="middle" font-family="Saira" font-style="italic" font-weight="800" font-size="16" fill="rgba(70,36,0,.85)">EÜ</text>
+                    <circle cx="50" cy="50" r="48" fill="url(#foilHi)"/>
+                  </svg>
+                </div>
+              </div>
+
+              <div class="glint" aria-hidden="true"></div>
+              <div class="sweep" aria-hidden="true"></div>
+              <span class="peel" aria-hidden="true"></span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta" aria-labelledby="cta-title">
+    <div class="wrap">
+      <div class="panel rv">
+        <img src="../assets/product.jpg" alt="" loading="lazy" width="894" height="678">
+        <div class="inner">
+          <div class="kicker"><i aria-hidden="true"><b></b><b></b><b></b></i>Discover more</div>
+          <h2 id="cta-title">Explore the<br>EÜ TECH range</h2>
+          <p>Precision parts engineered in Germany. See the full collection on our website.</p>
+          <a class="btn" href="/">Explore our collection <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="EÜ TECH home"><svg viewBox="90 240 660 92" aria-hidden="true"><use href="#wm"/></svg></a>
+    <div class="meta">© <span id="yr">2026</span> EÜ TECH · Germany · All rights reserved</div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // data — same behaviour as the original page
+  const p = new URLSearchParams(location.search), sn = p.get('sn') || p.get('id');
+  // batch ID: GER563-YY, YY = current year -> 26 until 31 Dec 2026, 27 from 1 Jan 2027 (?sn= still overrides)
+  $('sn').textContent = sn ? sn.slice(0, 40) : 'GER563-' + String(new Date().getFullYear()).slice(-2);
+  $('dt').textContent = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  $('yr').textContent = new Date().getFullYear();
+
+  // banknote-style wave lines + seal starburst edge
+  let w = '';
+  for (let k = 0; k < 16; k++) {
+    let d = '';
+    for (let x = 0; x <= 540; x += 6) {
+      const y = 40 + k * 14 + Math.sin(x / 38 + k * .55) * 9 + Math.sin(x / 91 - k * .3) * 6;
+      d += (x ? 'L' : 'M') + x + ' ' + y.toFixed(1);
+    }
+    w += `<path d="${d}"/>`;
+  }
+  $('waves').innerHTML = w;
+  let b = '';
+  for (let i = 0; i < 72; i++) {
+    const a = i / 72 * Math.PI * 2, r = i % 2 ? 45.5 : 49;
+    b += (i ? 'L' : 'M') + (50 + r * Math.cos(a)).toFixed(2) + ' ' + (50 + r * Math.sin(a)).toFixed(2);
+  }
+  $('burst').setAttribute('d', b + 'Z');
+
+  // start entrance as soon as the page paints
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));
+  const stick = document.querySelector('.stick');
+  stick.addEventListener('animationend', e => { if (e.animationName === 'stick') stick.classList.add('settled'); });
+
+  // tilt (after it has settled)
+  const cert = $('cert');
+  function tilt(nx, ny) {
+    cert.style.setProperty('--ry', (nx * 5).toFixed(2) + 'deg');
+    cert.style.setProperty('--rx', (-ny * 4).toFixed(2) + 'deg');
+    cert.style.setProperty('--mx', (50 + nx * 50).toFixed(1) + '%');
+    cert.style.setProperty('--my', (40 + ny * 50).toFixed(1) + '%');
+  }
+  if (!reduce) {
+    let hover = false;
+    cert.addEventListener('pointermove', e => {
+      if (e.pointerType === 'touch' || !stick.classList.contains('settled')) return;
+      const r = cert.getBoundingClientRect(); hover = true; cert.classList.add('tracking');
+      tilt((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1);
+    });
+    cert.addEventListener('pointerleave', () => { hover = false; cert.classList.remove('tracking'); tilt(0, 0); });
+  }
+
+  // reveal on scroll
+  const io = new IntersectionObserver(es => es.forEach(x => {
+    if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); }
+  }), { threshold: .15 });
+  document.querySelectorAll('.rv').forEach(el => io.observe(el));
+})();
+</script>
+</body>
+</html>
