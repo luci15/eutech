@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,300;0,400;0,500;0,600;1,600&display=swap" rel="stylesheet">
-<link rel="preload" as="fetch" crossorigin href="./model/apollo.glb?v=23">
+<link rel="preload" as="fetch" crossorigin href="./model/apollo.glb?v=25">
 <link rel="modulepreload" href="./vendor/three.module.min.js">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <style>
@@ -30,19 +30,12 @@ header>*{pointer-events:auto}
 .text{padding:12px 0;font-size:15px;color:var(--mute);transition:color .3s}
 .text:hover{color:var(--ink)}
 .top{display:flex;gap:clamp(18px,3vw,34px)}
-#stack{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:clamp(20px,5vw,72px);color:var(--ink);background:rgba(6,6,7,.9);overflow:auto;opacity:0;transition:opacity .35s var(--ease),overlay .35s allow-discrete,display .35s allow-discrete}
-#stack[open]{display:grid;opacity:1}@starting-style{#stack[open]{opacity:0}}
-.sheet{margin:auto;width:min(980px,100%)}
-.cols{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin:40px 0}
-.cols h3{font-size:16px;font-weight:500;color:var(--orange);padding-bottom:12px;border-bottom:1px solid var(--line)}
-.cols ul{list-style:none;padding:0;margin-top:6px}.cols li{padding:8px 0;font-size:19px;font-weight:300}
-@media(max-width:700px){.cols{grid-template-columns:1fr 1fr;margin:28px 0;gap:22px}.cols li{font-size:16px;padding:6px 0}.logo{width:120px}.top .text{font-size:14px}}
+@media(max-width:700px){.logo{width:120px}.top .text{font-size:14px}}
 #pins{position:fixed;inset:0;pointer-events:none;z-index:2}
 #wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #wires path{fill:none;stroke:rgba(245,243,239,.72);stroke-width:1.2;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .3s var(--ease)}
 #wires circle{fill:var(--orange);stroke:rgba(8,8,9,.75);stroke-width:2;opacity:0;transition:opacity .25s}
 #wires .on path{stroke-dashoffset:0;transition-duration:.7s}#wires .on circle{opacity:1}
-#stack .credit{margin:18px 0;font-size:13px;opacity:.75}#stack .credit a{color:inherit}
 /* preloader: the car in the dark, headlights blinking until the 3D car is ready */
 #boot{position:fixed;inset:0;z-index:20;background:#000;transition:opacity .8s ease-in-out}
 #boot b{position:absolute;inset:0;background:50% 50%/auto min(100vh,105.3vw) no-repeat}
@@ -126,20 +119,14 @@ h2{font-size:clamp(28px,3.4vw,50px)}
         <path fill="#fba506" d="M626.2696 334.9661H631.2648L635.1474 349.8225H630.0227Z"/>
       </g>
       </svg></a>
- <nav class="top"><button class="text" id="stackbtn" type="button">Tech stack</button><a class="text" href="/authenticity/" style="text-decoration:none">Authenticity</a></nav>
+ <nav class="top"><a class="text" href="/authenticity/" style="text-decoration:none">Authenticity</a></nav>
 </header>
-<dialog id="stack" aria-labelledby="st">
- <div class="sheet"><div><h2 id="st">Full-stack developer</h2><p class="sub">Frontend, backend and database.</p></div>
- <div class="cols"><section><h3>Frontend</h3><ul><li>React</li><li>HTML</li><li>CSS</li></ul></section><section><h3>Backend</h3><ul><li>Node.js</li><li>Express.js</li><li>REST APIs</li></ul></section><section><h3>Languages</h3><ul><li>JavaScript</li><li>Java</li><li>Python</li><li>C++</li></ul></section><section><h3>Database and tools</h3><ul><li>MongoDB</li><li>Git</li></ul></section></div>
- <p class="credit">3D model: <a href="https://sketchfab.com/3d-models/apollo-ie-f90f8d6140f547ddb252cde3af20c5ec" target="_blank" rel="noopener">Apollo IE</a> by Blend models, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modified.</p>
- <form method="dialog"><button class="btn main" autofocus>Back to car</button></form></div>
-</dialog>
 <div id="finale" aria-live="polite"><svg viewBox="90 240 660 115" fill="currentColor" role="img" aria-label="EÜ TECH"><use href="#wm"/></svg><p>Coming soon</p></div>
 <div id="pins"></div>
 <div class="foot">
  <div id="intro"><h1>Step inside the garage</h1><p class="sub">Scroll to open the car and look around, or drag to turn it.</p></div>
  <button class="btn" id="toggle">Open the car</button>
- <div id="part" aria-live="polite"><h2 id="pt"></h2><p class="sub" id="pd"></p><p id="credit"></p><div class="nav"><button class="btn main" id="back">Back to car</button><button class="btn" id="next">Next part</button></div></div>
+ <div id="part" aria-live="polite"><h2 id="pt"></h2><p class="sub" id="pd"></p><p id="credit">3D model: <a href="https://sketchfab.com/3d-models/apollo-ie-f90f8d6140f547ddb252cde3af20c5ec" target="_blank" rel="noopener">Apollo IE</a> by Blend models, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modified</p><div class="nav"><button class="btn main" id="back">Back to car</button><button class="btn" id="next">Next part</button></div></div>
 </div>
 <script type="module">
 // if nothing can load, say why
@@ -153,12 +140,12 @@ const fail = (title, help, detail = '') => {
 };
 const lost = e => { console.error(e); fail('The car did not load', 'Check the connection and try again.', String(e?.message || e)); };
 // live 3D where the browser allows it, otherwise pictures rendered from the same 3D car
-const pictures = () => import('./still.js?v=24').then(m => m.start()).catch(lost);
+const pictures = () => import('./still.js?v=25').then(m => m.start()).catch(lost);
 const gl = !location.search.includes('no3d') && document.createElement('canvas').getContext('webgl2');
 if (!gl) pictures();
 else {
   gl.getExtension('WEBGL_lose_context')?.loseContext();
-  import('./car3d.js?v=23').then(m => (window.car = m.dbg, m.start())).catch(lost);
+  import('./car3d.js?v=25').then(m => (window.car = m.dbg, m.start())).catch(lost);
 }
 </script>
 </body>

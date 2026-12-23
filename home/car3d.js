@@ -3,8 +3,8 @@ import * as T from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 import { Reflector } from './vendor/Reflector.js';
-import { buildEngine } from './engine.js?v=23';
-import { buildCabin } from './cabin.js?v=23';
+import { buildEngine } from './engine.js?v=25';
+import { buildCabin } from './cabin.js?v=25';
 
 const $ = s => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -200,7 +200,7 @@ const LAMP = { x: 2.02, y: .53, z: .72 }, glows = [];
 const hinge = {}, parts = {};
 const toggle = $('#toggle');
 async function car() {
-  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('./model/apollo.glb?v=23', import.meta.url).href, e => progress(.12 + .63 * Math.min(1, e.loaded / (e.total || 3977004))));
+  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('./model/apollo.glb?v=25', import.meta.url).href, e => progress(.12 + .63 * Math.min(1, e.loaded / (e.total || 3977004))));
   const root = new T.Group(), sub = {};
   const grp = (n, x, y, z) => { const p = new T.Group(); p.position.set(x, y, z); root.add(p); const c = new T.Group(); c.position.set(-x, -y, -z); p.add(c); sub[n] = c; hinge[n] = p; };
   grp('body', 0, 0, 0); grp('doorL', 0, 1.13, -.1); grp('doorR', 0, 1.13, .1); grp('cover', -.32, 1.12, 0);
@@ -280,7 +280,7 @@ function go(to, ms) { scrub = null; jFrom = j; jTo = to; j0 = performance.now();
 const press = () => go(jTo > 0 || j > .5 ? (chapter === 1 ? 0 : 1) : 1);
 let rest = 0;
 function push(d) {
-  if (current || $('#stack').open || !document.body.classList.contains('ready')) return;
+  if (current || !document.body.classList.contains('ready')) return;
   scrub = Math.min(3, Math.max(0, (scrub ?? j) + d)); jTo = scrub; label(); wake();
   // once scrolling stops, ease on to the nearest stop so nothing is left half way
   clearTimeout(rest); rest = setTimeout(() => { const n = Math.round(scrub ?? j); if (scrub !== null && Math.abs(scrub - n) > .002) { scrub = n; jTo = n; label(); wake(); } }, 420);
@@ -479,8 +479,8 @@ export async function start() {
   stage.addEventListener('pointerup', () => { if (down && !moved && !current) press(); down = null; });
   stage.addEventListener('pointercancel', () => { down = null; });
   addEventListener('resize', resize);
-  addEventListener('keydown', e => { if (!current || $('#stack').open) return; if (e.key === 'Escape') back(); if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); });
-  $('#back').onclick = back; $('#next').onclick = () => step(1); $('#stackbtn').onclick = () => $('#stack').showModal();
+  addEventListener('keydown', e => { if (!current) return; if (e.key === 'Escape') back(); if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); });
+  $('#back').onclick = back; $('#next').onclick = () => step(1);
   canvas.addEventListener('webglcontextlost', () => location.replace(location.pathname + '?no3d'));
   if (location.hash) history.replaceState(null, '', location.pathname);
   await window.blinkHold?.();   // hand over while the preloader's headlights are on

@@ -56,7 +56,7 @@ function back() { if (part) { part = null; show(); } }
 const next = d => open(PARTS[(PARTS.indexOf(part) + d + PARTS.length) % PARTS.length]);
 function move(d) {
   const now = performance.now(), to = Math.min(3, Math.max(0, stop + d));
-  if (part || to === stop || now < busy || $('#stack').open || !body.contains('ready')) return;
+  if (part || to === stop || now < busy || !body.contains('ready')) return;
   busy = now + 750; stop = to; show();
 }
 
@@ -72,7 +72,7 @@ export async function start() {
   body.add('lights', 'ready');
   for (const v of [...STOPS, ...PARTS]) new Image().src = file(v);
   $('#toggle').onclick = () => { stop = stop === 1 ? 0 : 1; show(); };
-  $('#back').onclick = back; $('#next').onclick = () => next(1); $('#stackbtn').onclick = () => $('#stack').showModal();
+  $('#back').onclick = back; $('#next').onclick = () => next(1);
   let roll = 0, quiet = 0;
   addEventListener('wheel', e => { clearTimeout(quiet); quiet = setTimeout(() => { roll = 0; }, 160); roll += e.deltaY * (e.deltaMode ? 30 : 1); if (Math.abs(roll) > 60) { move(Math.sign(roll)); roll = 0; } }, { passive: true });
   let y0 = null;
@@ -80,7 +80,6 @@ export async function start() {
   stage.addEventListener('pointerdown', e => { y0 = e.clientY; });
   stage.addEventListener('pointerup', e => { if (y0 === null) return; const d = y0 - e.clientY; y0 = null; if (Math.abs(d) > 40) move(Math.sign(d)); });
   addEventListener('keydown', e => {
-    if ($('#stack').open) return;
     if (part) { if (e.key === 'Escape') back(); if (e.key === 'ArrowRight') next(1); if (e.key === 'ArrowLeft') next(-1); }
     else if (e.key === 'ArrowDown') move(1); else if (e.key === 'ArrowUp') move(-1);
   });
