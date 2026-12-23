@@ -3,8 +3,9 @@ import * as T from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 import { Reflector } from './vendor/Reflector.js';
-import { buildEngine } from './engine.js?v=27';
-import { buildCabin } from './cabin.js?v=27';
+import { buildDoorLining } from './doors.js?v=28';
+import { buildEngine } from './engine.js?v=28';
+import { buildCabin } from './cabin.js?v=28';
 
 const $ = s => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -58,7 +59,7 @@ function studio() {
 }
 scene.environment = studio();
 const key = new T.SpotLight(0xf2f5ff, 60, 14, .85, .9, 1.7); key.position.set(1.5, 4.4, -3); key.target.position.set(.2, .5, 0); scene.add(key, key.target);
-const fill = new T.PointLight(0xfff3e8, 0, 3.6, 1.55); scene.add(fill);
+const fill = new T.PointLight(0xf6f7ff, 0, 3.6, 1.55); scene.add(fill);
 const AT = { cabin: V(.12, 1.12, -.5), bay: V(-1.3, 1.95, -.15), tail: V(-3.7, 1.75, -.7), nose: V(2.75, .5, 0) };
 
 // ---------- materials: vertex colour carries baked shadowing, carbon weave is drawn in the shader
@@ -92,7 +93,7 @@ const phyPlain = o => { const m = phy(o, 420), f = m.onBeforeCompile; m.vertexCo
 const MATS = {
   paint: phy({ color: 0x17181b, metalness: .55, roughness: .42, clearcoat: 1, clearcoatRoughness: .035 }, 210),
   carbon: phy({ color: 0x141517, metalness: .45, roughness: .5, clearcoat: .55, clearcoatRoughness: .22 }, 210),
-  doorcard: phy({ color: 0x141517, metalness: .4, roughness: .5, clearcoat: .5, clearcoatRoughness: .2 }, 210),
+  doorcard: phy({ color: 0x101013, metalness: 0, roughness: .86, specularIntensity: .3 }),
   trim: std({ color: 0x1d1e22, metalness: .15, roughness: .62 }, 210),
   black: std({ color: 0x0c0c0e, metalness: .1, roughness: .7 }),
   red: std({ color: 0x9c0a10, metalness: 0, roughness: .62 }),
@@ -119,6 +120,13 @@ const MATS = {
   nut: std({ color: 0xa50c10, metalness: .7, roughness: .32 }),
 };
 
+// doors: carbon outside, dark fabric on the inner face
+MATS.doorpaint = phy({ color: 0x17181b, metalness: .55, roughness: .42, clearcoat: 1, clearcoatRoughness: .035 }, 210);
+{
+  const f = MATS.doorpaint.onBeforeCompile;
+  MATS.doorpaint.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', 'if(!gl_FrontFacing){diffuseColor.rgb=vec3(.0045,.0045,.0052);metalnessFactor=0.;roughnessFactor=.92;}\n#include <lights_physical_fragment>\nif(!gl_FrontFacing){material.clearcoat=0.;material.specularColor*=.22;material.specularF90=.25;}'); };
+  MATS.doorpaint.customProgramCacheKey = () => 'doorpaint';
+}
 MATS.exhaustPlain = new T.MeshStandardMaterial({ color: 0xa88f78, metalness: 1, roughness: .27 });
 
 // ---------- garage shell
@@ -197,7 +205,7 @@ const LAMP = { x: 2.02, y: .53, z: .72 }, glows = [];
 const hinge = {}, parts = {};
 const toggle = $('#toggle');
 async function car() {
-  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('./model/apollo.glb?v=27', import.meta.url).href, e => progress(.12 + .63 * Math.min(1, e.loaded / (e.total || 3977004))));
+  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('./model/apollo.glb?v=28', import.meta.url).href, e => progress(.12 + .63 * Math.min(1, e.loaded / (e.total || 3977004))));
   const root = new T.Group(), sub = {};
   const grp = (n, x, y, z) => { const p = new T.Group(); p.position.set(x, y, z); root.add(p); const c = new T.Group(); c.position.set(-x, -y, -z); p.add(c); sub[n] = c; hinge[n] = p; };
   grp('body', 0, 0, 0); grp('doorL', 0, 1.13, -.1); grp('doorR', 0, 1.13, .1); grp('cover', -.32, 1.12, 0);
@@ -206,11 +214,13 @@ async function car() {
   for (const o of meshes) {
     let n = o; while (!n.name.includes('.') && !/^(body|door|cover|wheel)/.test(n.name) && n.parent) n = n.parent;
     const [, a, b] = n.name.match(/^(body|doorL|doorR|cover|wheel)\.?(.+)$/);
-    o.material = MATS[b.replace(/_\d+$/, '')]; o.frustumCulled = a !== 'body';
+    const k = b.replace(/_\d+$/, ''); o.material = MATS[k === 'paint' && a.startsWith('door') ? 'doorpaint' : k]; o.frustumCulled = a !== 'body';
     o.renderOrder = o.material.transparent ? 2 : b === 'paint' ? -2 : b === 'trim' || b === 'black' || b === 'metal' ? 0 : -1;
     if (a === 'body' && /^(trim|black|metal|frit|badge|display|grip|hose|tank|spring|plenum|airbox|mesh)$/.test(b)) o.layers.set(1);
     (a === 'wheel' ? wheel : sub[a]).add(o);
   }
+  const lining = new T.MeshPhysicalMaterial({ color: 0x101013, roughness: .9, specularIntensity: .3, sheen: .2, sheenRoughness: .6, sheenColor: new T.Color(0x30303a), side: T.DoubleSide }), thread = new T.MeshStandardMaterial({ color: 0xa50a10, roughness: .7 });
+  sub.doorL.add(buildDoorLining(T, -1, { lining, stitch: thread })); sub.doorR.add(buildDoorLining(T, 1, { lining, stitch: thread }));
   // brake: drilled disc, hat and caliper
   const disc = new T.MeshStandardMaterial({ color: 0x77797d, metalness: .8, roughness: .36 }), cal = new T.MeshPhysicalMaterial({ color: 0xa3070c, roughness: .35, clearcoat: 1 }), dark = new T.MeshStandardMaterial({ color: 0x0a0a0b });
   const sh = new T.Shape().absarc(0, 0, .218, 0, Math.PI * 2), hole = (r, a, q, n = 10) => sh.holes.push(new T.Path(Array.from({ length: n }, (_, i) => new T.Vector2(Math.cos(a) * r + Math.cos(-i / n * Math.PI * 2) * q, Math.sin(a) * r + Math.sin(-i / n * Math.PI * 2) * q))));

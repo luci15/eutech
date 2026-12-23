@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,300;0,400;0,500;0,600;1,600&display=swap" rel="stylesheet">
-<link rel="preload" as="fetch" crossorigin href="./model/apollo.glb?v=27">
+<link rel="preload" as="fetch" crossorigin href="./model/apollo.glb?v=28">
 <link rel="modulepreload" href="./vendor/three.module.min.js">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <style>
@@ -141,12 +141,12 @@ const fail = (title, help, detail = '') => {
 };
 const lost = e => { console.error(e); fail('The car did not load', 'Check the connection and try again.', String(e?.message || e)); };
 // live 3D where the browser allows it, otherwise pictures rendered from the same 3D car
-const pictures = () => import('./still.js?v=27').then(m => m.start()).catch(lost);
+const pictures = () => import('./still.js?v=29').then(m => m.start()).catch(lost);
 const gl = !location.search.includes('no3d') && document.createElement('canvas').getContext('webgl2');
 if (!gl) pictures();
 else {
   gl.getExtension('WEBGL_lose_context')?.loseContext();
-  import('./car3d.js?v=27').then(m => (window.car = m.dbg, m.start())).catch(lost);
+  import('./car3d.js?v=28').then(m => (window.car = m.dbg, m.start())).catch(lost);
 }
 </script>
 </body>

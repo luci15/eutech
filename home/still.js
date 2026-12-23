@@ -11,7 +11,7 @@ const TEXT = [
 const NS = 'http://www.w3.org/2000/svg', stage = $('#stage'), pins = $('#pins'), wires = document.createElementNS(NS, 'svg');
 let data, stop = 0, part = null, turn = 0, busy = 0;
 const set = () => innerWidth / innerHeight < 1 ? 'tall' : 'wide';
-const file = v => new URL(`${set()}-${v}.webp?v=4`, HERE).href;
+const file = v => new URL(`${set()}-${v}.webp?v=5`, HERE).href;
 const view = () => part ?? STOPS[stop];
 
 // pictures are fetched and decoded ahead of time, one after another
@@ -66,7 +66,7 @@ function move(d) {
 }
 
 export async function start() {
-  data = await (await fetch(new URL('data.json?v=4', HERE))).json();
+  data = await (await fetch(new URL('data.json?v=5', HERE))).json();
   document.head.append(Object.assign(document.createElement('style'), { textContent: '.still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' }));
   $('#intro').lastElementChild.textContent = TEXT[0][1];
   wires.id = 'wires'; wires.setAttribute('aria-hidden', 'true');
