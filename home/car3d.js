@@ -26,7 +26,7 @@ const PARTS = [
   { id: 'spoiler', name: 'Spoilers and diffusers', fact: 'Rear body kit', at: V(-2.3, 1.1, -.55), slot: [[.83, .28], [.53, .26]], shut: 1, tail: 1, tall: 2.1, eye: V(-5.2, 1.6, -1.5), look: V(-1.95, .72, 0), text: 'Rear spoilers and the diffuser under the tail.', pin: { at: V(-2.35, 1.09, -.45), slot: [[.7, .16], [.52, .15]] } },
 ];
 
-const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
 // in motion: the screen's own pixels, never fewer than one per CSS pixel. At rest: supersampled.
 let ratio = Math.min(devicePixelRatio, 1.5), still = false;
 const lowest = Math.min(devicePixelRatio, 1);
@@ -231,7 +231,7 @@ async function car() {
   const pc = new T.CylinderGeometry(.021, .023, .012, 32).rotateX(Math.PI / 2), pn = new T.CylinderGeometry(.007, .007, .008, 6).rotateX(Math.PI / 2);
   for (const [x, z] of [[1.348, 1], [1.348, -1], [-1.348, 1], [-1.348, -1]]) {
     const w = new T.Group(), k = wheel.clone(), hold = new T.Group();
-    k.position.x = 1.305; hold.add(k); hold.rotation.y = -Math.PI / 2; w.add(hold);
+    k.position.x = 1.305; hold.add(k); hold.rotation.y = -Math.PI / 2; const turn = new T.Group(); turn.add(hold); w.add(turn); spins.push([turn, z < 0 ? -1 : 1]);
     const d = new T.Mesh(dg, disc), ht = new T.Mesh(hat, dark), c = new T.Mesh(cg, cal);
     for (const a of [-.36, 0, .36]) { const q = new T.Mesh(pc, cal); q.position.set(Math.cos(a) * .197, Math.sin(a) * .197, .1); c.add(q); }
     for (const a of [-.54, .54]) { const q = new T.Mesh(pn, disc); q.position.set(Math.cos(a) * .197, Math.sin(a) * .197, .099); c.add(q); }
@@ -262,11 +262,53 @@ async function car() {
     glows.push([mk(1.15, 1.15, LAMP.y, LAMP.x), .95], [mk(3.4, .13, LAMP.y, LAMP.x), .55], [mk(.26, .26, LAMP.y, LAMP.x), 1]);
   }
   scene.add(root);
+  room = scene.children.filter(o => o !== root && !o.isLight && o !== key.target);
+  shade = new T.Mesh(new T.PlaneGeometry(5.07 * 1024 / 760, 5.07 * 512 / 760).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: new T.TextureLoader().load(new URL('./img/shadow.webp', import.meta.url).href, wake), transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+  shade.position.set(-.02, .012, 0); shade.visible = false; scene.add(shade);
+}
+
+// ---------- the ride: past the garage the room goes and the car alone floats over the page
+// r: { k: 0 nose-on in the garage to 1 on its way, yaw, phi, roll (degrees), px: length of the car on screen, x, y: its centre as a share of the screen, day, lamps, floor }
+let ride = null, goal = null, room = null, shade = null; const DARK = scene.background, RIDE_FOV = 24, MID = V(-.02, .5, 0);
+export function travel(r) {
+  if (!room) return;
+  goal = r; wake();
+}
+const spins = [], LIMIT = (v, m) => Math.max(-m, Math.min(m, v));
+// the car has weight: it eases towards where the page wants it, and leans a little while it catches up
+function settle() {
+  if (goal === ride && !ride?.live) return;
+  const riding = goal?.k !== undefined, was = ride?.k !== undefined;
+  if (!riding && (!was || ride.k < .004)) ride = goal;
+  else {
+    const g = riding ? goal : { ...ride, k: 0, day: 0, lamps: 1, floor: 1 };
+    if (!was) ride = { ...g, k: goal.k < 1 ? 0 : 1, day: goal.k < 1 ? 0 : 1, lean: 0, dip: 0 };
+    const slow = 1 - Math.exp(-6.5 * dt), quick = 1 - Math.exp(-15 * dt), n = { ...g }; let live = false;
+    for (const f of ['k', 'yaw', 'phi', 'roll', 'px', 'x', 'y', 'day', 'lamps', 'wheel']) {
+      const a = ride[f] ?? g[f], d = g[f] - a, near = f === 'px' || f === 'yaw' ? .05 : f === 'phi' || f === 'roll' ? .02 : .0004;
+      if (Math.abs(d) < near || calm) n[f] = g[f]; else { n[f] = a + d * (f === 'y' || f === 'wheel' ? quick : slow); live = true; }
+    }
+    const lag = LIMIT((g.y - n.y) * 60, 6), pull = LIMIT((g.x - n.x) * -26, 5) - LIMIT((g.wheel - n.wheel) * .9, 1.6);
+    n.dip = ride.dip + (lag - ride.dip) * slow; n.lean = ride.lean + (pull - ride.lean) * slow;
+    if (Math.abs(n.dip) + Math.abs(n.lean) > .02) live = true;
+    n.live = live; ride = n; if (riding && !live) goal = ride;
+  }
+  const out = ride?.k !== undefined;
+  if (out !== !room[0].visible) { for (const o of room) o.visible = !out; shade.visible = out; scene.background = out ? null : DARK; }
+  if (out) for (const [s, dir] of spins) s.rotation.z = -dir * ride.wheel / .355;
+  const half = out ? ride.px * .62 / vh : 0; if (out) ride.off = ride.k >= 1 && (ride.y < -half || ride.y > 1 + half);
+  drawn = false; wake();
+}
+function rideShot(r) {
+  const rad = Math.PI / 180, d = 5.07 * vh / (2 * Math.tan(RIDE_FOV * rad / 2) * r.px), eye = MID.clone().add(V(0, 0, 0).setFromSphericalCoords(d, LIMIT(r.phi + r.dip - 48, 42) * rad + 48 * rad, (r.k < 1 ? r.home : r.yaw) * rad));
+  const to = { eye, look: MID.clone(), sx: .5 - r.x, sy: .5 - r.y, fov: RIDE_FOV, roll: (r.roll + r.lean) * rad };
+  if (r.k >= 1) return to;
+  const s = mix(nose(), to, r.k), a = new T.Spherical().setFromVector3(s.eye.clone().sub(s.look)); a.theta += r.k * Math.PI * 2; s.eye.setFromSpherical(a).add(s.look); return s;
 }
 
 // ---------- the scroll: 0 closed, 1 open, 2 interior, 3 nose-on in the dark
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * t * (t * (t * 6 - 15) + 10); };
-let j = 0, jFrom = 0, jTo = 0, j0 = 0, jMs = 2600, scrub = null, o = 0, dirty = 3, dark = 0, night = 0, chapter = -1;
+let j = 0, jFrom = 0, jTo = 0, j0 = 0, jMs = 2600, scrub = null, o = 0, dirty = 3, dark = 0, night = false, chapter = -1, flash = 0, flashTo = 0;
 const wake = () => { dirty = 3; };
 const TEXT = [
   ['Step inside the garage', 'Scroll to open the car and look around, or drag to turn it.', 'Open the car'],
@@ -284,13 +326,16 @@ function label() {
   box.animate([{ opacity: 1 }, { opacity: 0 }], 160).onfinish = () => { if (chapter === c) put(); box.animate([{ opacity: 0 }, { opacity: 1 }], 380); };
 }
 function go(to, ms) { scrub = null; jFrom = j; jTo = to; j0 = performance.now(); jMs = ms ?? Math.max(1400, Math.abs(to - j) * 2600); label(); wake(); }
-const press = () => go(jTo > 0 || j > .5 ? (chapter === 1 ? 0 : 1) : 1);
-let rest = 0;
-function push(d) {
-  if (current || !document.body.classList.contains('ready')) return;
-  scrub = Math.min(3, Math.max(0, (scrub ?? j) + d)); jTo = scrub; label(); wake();
-  // once scrolling stops, ease on to the nearest stop so nothing is left half way
-  clearTimeout(rest); rest = setTimeout(() => { const n = Math.round(scrub ?? j); if (scrub !== null && Math.abs(scrub - n) > .002) { scrub = n; jTo = n; label(); wake(); } }, 420);
+// the page scrolls to the stop, and the scroll moves the car
+const press = () => (window.garageGo ?? go)(jTo > 0 || j > .5 ? (chapter === 1 ? 0 : 1) : 1);
+let pending = null, at = 0, openAt = 0;
+function ready() { document.body.classList.add('ready'); dispatchEvent(new Event('garage-ready')); if (pending !== null) { const v = pending; pending = null; seek(...v); } }
+// from the page scroll. v: 0 to 3, blink: 0 to 1, how far the headlights are through their flashes in the dark
+export function seek(v, blink = 0) {
+  if (!document.body.classList.contains('ready')) { pending = [v, blink]; return; }
+  at = v; flashTo = blink;
+  if (current) { if (Math.abs(v - openAt) < .3) return; back(); }   // scrolling on leaves the close-up
+  scrub = Math.min(3, Math.max(0, calm ? Math.round(v) : v)); jTo = scrub; label(); wake();
 }
 const BLINK = [[0, 0], [.35, 0], [.38, 1], [.5, 1], [.54, .04], [.72, .04], [.75, 1], [.87, 1], [.92, .04], [1.2, .04], [1.7, 1], [9, 1]];
 function lamps(t) { let i = 0; while (i < BLINK.length - 2 && t > BLINK[i + 1][0]) i++; const [a, x] = BLINK[i], [b, y] = BLINK[i + 1]; return x + (y - x) * Math.min(1, Math.max(0, (t - a) / (b - a))); }
@@ -299,16 +344,16 @@ function pose(now) {
   const was = j;
   if (scrub !== null) { j += (scrub - j) * (calm ? 1 : 1 - Math.exp(-4.7 * dt)); if (Math.abs(scrub - j) < .0008) j = scrub; }
   else { const t = calm ? 1 : Math.min(1, (now - j0) / jMs); j = jFrom + (jTo - jFrom) * (Math.abs(jTo - jFrom) > 1.01 ? t * t * (3 - 2 * t) : t); }
+  flash += (flashTo - flash) * (calm ? 1 : 1 - Math.exp(-9 * dt)); if (Math.abs(flashTo - flash) < .002) flash = flashTo;
   const s = boot ? (now - boot) / 1000 : 9;
   if (boot && !lifted && warm <= 0) { lifted = true; document.body.classList.add('lights'); fly(null, DROP); }
-  if (boot && s > DROP / 1000 - .5) document.body.classList.add('ready');
+  if (boot && s > DROP / 1000 - .5 && !document.body.classList.contains('ready')) ready();
   if (boot && s > DROP / 1000 + .3) { boot = 0; drawn = false; }
-  // blackout is tied to the scroll; the blink starts once it is dark
-  dark = boot ? 0 : smooth(2.72, 2.96, j);
-  const end = j > 2.93 && !current;
-  if (end && !night) night = now; if (!end && j < 2.9) night = 0;
-  const L = boot ? 1 - smooth(1, 2.2, s) : night ? (calm ? 1 : lamps((now - night) / 1000)) : lampMix * .5, busy = boot || (night && now - night < 2600);
-  document.body.classList.toggle('lit', !!night && now - night > (calm ? 0 : 1250));
+  // blackout and blink are both tied to the scroll
+  dark = boot ? 0 : smooth(2.72, 2.96, j) * (1 - (ride?.day ?? 0));
+  night = j > 2.93 && !current;
+  const L = (ride?.lamps ?? 1) * (boot ? 1 - smooth(1, 2.2, s) : night ? (calm ? 1 : lamps(.3 + 1.4 * flash)) : lampMix * .5), busy = !!boot;
+  document.body.classList.toggle('lit', night && (calm || flash > .68));
   if (j === was && !busy && L === lit && drawn) return false;
   drawn = true; lit = L;
   o = j <= 1 ? j : 1 - smooth(2.3, 2.8, j);
@@ -320,7 +365,7 @@ function pose(now) {
   scene.environmentIntensity = .012 + .988 * day + L * .035;
   key.intensity = 70 * day;
   lightFill();
-  dims.floor.dim.value = .02 + .98 * day; dims.floor.beam.value = L; dims.wall.dim.value = .015 + .985 * day;
+  dims.floor.dim.value = .02 + .98 * day; dims.floor.beam.value = L * (1 - (ride?.floor ?? 0)); dims.wall.dim.value = .015 + .985 * day;
   dims.tube.color.set(0xeef3ff).multiplyScalar(5 * day * day);
   MATS.lamp.emissiveIntensity = 2.4 * day + 14 * L; MATS.clear.emissiveIntensity = L * 1.1; MATS.tail.emissiveIntensity = .7 * day; MATS.redglass.emissiveIntensity = .35 * day;
   for (const [m, c] of parts.lit) m.color.copy(c).multiplyScalar(day);
@@ -354,11 +399,12 @@ function partShot(p) {
   return { eye: p.look.clone().addScaledVector(d, f), look: p.look.clone(), sx: narrow() ? 0 : -.05, sy: narrow() ? .1 : .03, fov: p.fov && (narrow() ? p.fov * 1.25 : p.fov) };
 }
 const INTERIOR = { eye: V(-.2, .985, .02), look: V(.55, .6, .07), fov: 68 }, NOSE = { eye: V(6.1, .8, -.62), look: V(1.2, .68, 0) };
+const DOOR = [V(1.2, 1.25, -3.2), V(.55, 1, -1.1)], OUT = [V(.55, 1, -1.1), V(3.2, 1.2, -4)];
 const wide = p => { const f = narrow() ? 1.2 : 1; return { eye: p.look.clone().add(p.eye.clone().sub(p.look).multiplyScalar(f)), look: p.look.clone(), sx: 0, sy: 0, fov: p.fov }; };
 function mix(a, b, e) {
   const look = a.look.clone().lerp(b.look, e), fov = (a.fov ?? 30) + ((b.fov ?? 30) - (a.fov ?? 30)) * e, A = new T.Spherical().setFromVector3(a.eye.clone().sub(a.look)), B = new T.Spherical().setFromVector3(b.eye.clone().sub(b.look));
   let dt = B.theta - A.theta; dt = Math.atan2(Math.sin(dt), Math.cos(dt));
-  return { look, fov, eye: look.clone().add(V(0, 0, 0).setFromSphericalCoords(A.radius * (B.radius / A.radius) ** e, A.phi + (B.phi - A.phi) * e, A.theta + dt * e)), sx: a.sx + (b.sx - a.sx) * e, sy: a.sy + (b.sy - a.sy) * e };
+  return { look, fov, roll: (a.roll ?? 0) + ((b.roll ?? 0) - (a.roll ?? 0)) * e, eye: look.clone().add(V(0, 0, 0).setFromSphericalCoords(A.radius * (B.radius / A.radius) ** e, A.phi + (B.phi - A.phi) * e, A.theta + dt * e)), sx: a.sx + (b.sx - a.sx) * e, sy: a.sy + (b.sy - a.sy) * e };
 }
 function nose() {
   const n = wide(NOSE), f = Math.max(1, .95 / (vw / vh)); n.eye.sub(n.look).multiplyScalar(f / (narrow() ? 1.2 : 1)).add(n.look); n.sy = narrow() ? -.05 : -.09; return n;
@@ -369,12 +415,18 @@ function above() {
   const tall = narrow(), look = V(-.02, .5, 0), h = 5.6, need = tall ? Math.max(5.7, 2.9 / (vw / vh)) : Math.max(3.1, 6.2 / (vw / vh));
   return { look, eye: look.clone().add(V(0, 0, 0).setFromSphericalCoords(h, .19, tall ? Math.PI / 2 : Math.PI)), sx: 0, sy: 0, fov: 2 * Math.atan(need / 2 / (h - .5)) * 180 / Math.PI };
 }
+// in and out through the open door along a curve, so the camera never crosses the bodywork wherever the scroll stops
+function through(a, [c, d], b, e) {
+  const u = 1 - e, m = mix(a, b, e);
+  m.eye.set(0, 0, 0).addScaledVector(a.eye, u * u * u).addScaledVector(c, 3 * u * u * e).addScaledVector(d, 3 * u * e * e).addScaledVector(b.eye, e * e * e);
+  return m;
+}
 function story() {
+  if (ride && ride.k !== undefined) return rideShot(ride);
   if (j <= 1.04) return home();
   // phones widen the lens instead of stepping back: there is a bulkhead behind the seats
   const k = { eye: INTERIOR.eye.clone(), look: INTERIOR.look.clone(), sx: 0, sy: narrow() ? .06 : 0, fov: narrow() ? 88 : INTERIOR.fov }; if (narrow()) k.look.z = .15;
-  if (j <= 2) return mix(home(), k, smooth(1.04, 1.96, j));
-  return mix(k, nose(), smooth(2.04, 2.86, j));
+  return j <= 2 ? through(home(), DOOR, k, smooth(1.04, 1.96, j)) : through(k, OUT, nose(), smooth(2.04, 2.86, j));
 }
 // quick to leave, soft to land
 const ease = t => { const u = 1 - (1 - t) ** 1.45; return u * u * u * (u * (u * 6 - 15) + 10); };
@@ -390,20 +442,21 @@ function place(now) {
   sph.theta += yaw; sph.phi = Math.min(1.53, Math.max(.18, sph.phi + pitch));
   camera.position.copy(look).add(tmp.setFromSpherical(sph));
   camera.position.y = Math.max(.12, camera.position.y);
-  camera.lookAt(look); camera.fov = shot.fov ?? 30;
-  const far = Math.max(9, camera.position.distanceTo(look) + 3); scene.fog.near = far; scene.fog.far = far + 11; dims.floor.fade.value = far;
+  camera.lookAt(look); if (shot.roll) camera.rotateZ(shot.roll); camera.fov = shot.fov ?? 30;
+  const far = Math.max(9, camera.position.distanceTo(look) + 3); scene.fog.near = far; scene.fog.far = far + 11; if (scene.background === null) { scene.fog.near = 90; scene.fog.far = 99; } dims.floor.fade.value = far;
   camera.setViewOffset(vw, vh, shot.sx * vw, shot.sy * vh, vw, vh);
   return t < 1 || Math.abs(ty - yaw) + Math.abs(tp - pitch) > .0004;
 }
 function resize() {
-  vw = innerWidth; vh = innerHeight; renderer.setSize(vw, vh); camera.aspect = vw / vh; camera.updateProjectionMatrix();
+  const box = $('#stage'); if (vw === box.clientWidth && vh === box.clientHeight) return;
+  vw = box.clientWidth; vh = box.clientHeight; renderer.setSize(vw, vh); camera.aspect = vw / vh; camera.updateProjectionMatrix();
   from = null; to = current ? partShot(current) : boot && !lifted ? above() : null; shot = to ?? story(); if (tags[0].el.isConnected) measure(); wake();
 }
 
 // ---------- interface
 function open(p) {
   const stop = p.shut ? 0 : 1; if (jTo !== stop || j !== stop) go(stop, 1000);
-  current = p; document.body.classList.add('focus');
+  current = p; openAt = at; document.body.classList.add('focus');
   $('#pt').textContent = p.name; $('#pd').textContent = p.text;
   history.replaceState(null, '', '#' + p.id);
   fly(partShot(p), Math.abs(j - stop) > .5 ? 1100 : 900);
@@ -450,14 +503,19 @@ function frame(now) {
   // a slow frame pauses the move instead of making it jump
   const gap = prev ? now - prev : 16; prev = now; dt = Math.min(gap, 50) / 1000;
   if (gap > 50 && !boot) { t0 += gap - 34; j0 += gap - 34; }
-  const b = pose(now) || j !== (scrub ?? jTo), a = place(now), m = current?.bay ? 1 : 0, k = current?.tail ? 1 : 0, h = current?.lamps ? 1 : 0;
+  settle();
+  const b = pose(now) || j !== (scrub ?? jTo) || flash !== flashTo, a = place(now), m = current?.bay ? 1 : 0, k = current?.tail ? 1 : 0, h = current?.lamps ? 1 : 0;
   if (lampMix !== h) { lampMix = toward(lampMix, h, .7); dirty = 2; }
   if (bayMix !== m) { bayMix = toward(bayMix, m, .8); lightFill(); swing(); dirty = 2; }
   if (tailMix !== k) { tailMix = toward(tailMix, k, .8); lightFill(); dirty = 2; }
   if (a || b) dirty = 2;
+  if (canvas.getBoundingClientRect().bottom <= 0) { dirty = 2; last = 0; return; }   // scrolled past: nothing to draw
+  canvas.style.visibility = ride?.off ? 'hidden' : '';
+  if (ride?.off) { last = 0; return; }   // out of sight: nothing to draw
   if (dirty <= 0) {
     // at rest: one supersampled frame, then stop drawing
     last = 0;
+    if (ride?.k !== undefined) return;   // over the page nothing is resized: a resize costs a frame when the scroll starts again
     if (!still && ++idle > 1) { still = true; setRatio(sharp()); mirror.setSize(2048, 2048); renderer.render(scene, camera); pins(false); }
     return;
   }
@@ -466,29 +524,27 @@ function frame(now) {
   setRatio(ratio);
   renderer.render(scene, camera);
   pins(now - t0 < dur * .94);
-  if (last && now - last < 300) { slow = slow * .92 + (now - last) * .08; if (slow > 34 && ratio > lowest) { ratio = Math.max(lowest, ratio - .15); slow = 16; } }
+  if (last && now - last < 300) { slow = slow * .92 + (now - last) * .08; if (slow > 21 && ratio > lowest) { ratio = Math.max(lowest, ratio - .25); slow = 16; } }
   last = now;
 }
 
 const progress = v => dispatchEvent(new CustomEvent('garage-load', { detail: v }));
 export async function start() {
   progress(.12); shell(); await car(); resize(); progress(.8);
-  await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 6000))]); progress(.94);
+  shade.visible = true;   // ready before the car first leaves the room
+  await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 6000))]); renderer.initTexture(shade.material.map); shade.visible = false; progress(.94);
   place(performance.now()); renderer.render(scene, camera); progress(1); await new Promise(r => setTimeout(r, 350));
   $('#stage').replaceChildren(canvas); $('#pins').append(wires, ...tags.map(t => t.el)); measure(); document.fonts?.ready.then(() => { measure(); wake(); });
   document.body.classList.add('three');
   toggle.onclick = press; label();
   const stage = $('#stage'); let down = null, moved = false;
-  addEventListener('wheel', e => push(e.deltaY * (e.deltaMode ? 30 : 1) / 900), { passive: true });
-  stage.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, axis: null }; moved = false; stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; moved = false; stage.setPointerCapture(e.pointerId); });
   stage.addEventListener('pointermove', e => {
     if (!down) return;
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     if (!moved && Math.hypot(dx, dy) < 5) return;
-    if (!moved) down.axis = e.pointerType === 'touch' && !current && Math.abs(dy) > Math.abs(dx) ? 'open' : 'orbit';
     moved = true; down.x = e.clientX; down.y = e.clientY;
-    if (down.axis === 'open') push(-dy / 300);
-    else { const m = current ? .75 : 9; ty = Math.max(-m, Math.min(m, ty - dx / vw * 3.4)); tp = Math.max(-.7, Math.min(.3, tp - dy / vh * 1.6)); wake(); }
+    const m = current ? .75 : 9; ty = Math.max(-m, Math.min(m, ty - dx / vw * 3.4)); tp = Math.max(-.7, Math.min(.3, tp - dy / vh * 1.6)); wake();
   });
   stage.addEventListener('pointerup', () => { if (down && !moved && !current) press(); down = null; });
   stage.addEventListener('pointercancel', () => { down = null; });
@@ -498,7 +554,7 @@ export async function start() {
   canvas.addEventListener('webglcontextlost', () => location.replace(location.pathname + '?no3d'));
   if (location.hash) history.replaceState(null, '', location.pathname);
   await window.blinkHold?.();   // hand over while the preloader's headlights are on
-  if (calm) { fly(null, 1); document.body.classList.add('ready'); }
+  if (calm) { fly(null, 1); ready(); }
   else { from = null; to = shot = above(); dur = 1; boot = performance.now(); drawn = false; pose(boot); place(boot); renderer.render(scene, camera); }
   if (calm) document.body.classList.add('lights');   // otherwise the preloader goes once the view from above has been drawn
   requestAnimationFrame(frame);

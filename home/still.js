@@ -9,8 +9,9 @@ const TEXT = [
   ['', '', 'Back to car'],
 ];
 const NS = 'http://www.w3.org/2000/svg', stage = $('#stage'), pins = $('#pins'), wires = document.createElementNS(NS, 'svg');
-let data, stop = 0, part = null, turn = 0, busy = 0;
-const set = () => innerWidth / innerHeight < 1 ? 'tall' : 'wide';
+let data, stop = 0, part = null, turn = 0;
+const W = () => stage.clientWidth, H = () => stage.clientHeight;
+const set = () => W() / H() < 1 ? 'tall' : 'wide';
 const file = v => new URL(`${set()}-${v}.webp?v=5`, HERE).href;
 const view = () => part ?? STOPS[stop];
 
@@ -29,16 +30,16 @@ async function picture(words) {
   if (mine === turn) cards();
 }
 function cards() {
-  const d = data[set()], list = d.views[view()].cards, k = Math.max(innerWidth / d.w, innerHeight / d.h);
-  const ox = (innerWidth - d.w * k) / 2, oy = (innerHeight - d.h * k) / 2;
+  const d = data[set()], list = d.views[view()].cards, k = Math.max(W() / d.w, H() / d.h);
+  const ox = (W() - d.w * k) / 2, oy = (H() - d.h * k) / 2;
   wires.replaceChildren(); pins.replaceChildren(wires);
   for (const c of list) {
     const el = document.createElement(c.part ? 'button' : 'div'); el.className = 'card';
     el.append(Object.assign(document.createElement('b'), { textContent: c.name }), Object.assign(document.createElement('small'), { textContent: c.fact }));
     if (c.part) el.onclick = () => open(PARTS.find(p => d.views[p].title === c.part));
     pins.append(el);
-    const w = el.offsetWidth, h = el.offsetHeight, m = innerWidth <= 700 ? 14 : 24, x = ox + c.ax * d.w * k, y = oy + c.ay * d.h * k;
-    const cx = Math.min(Math.max(c.x * innerWidth, m), innerWidth - w - m), cy = Math.min(c.y * innerHeight, innerHeight - h - m);
+    const w = el.offsetWidth, h = el.offsetHeight, m = W() <= 700 ? 14 : 24, x = ox + c.ax * d.w * k, y = oy + c.ay * d.h * k;
+    const cx = Math.min(Math.max(c.x * W(), m), W() - w - m), cy = Math.min(c.y * H(), H() - h - m);
     el.style.transform = `translate(${cx}px,${cy}px)`;
     let line;
     if (x > cx + w + 20 || x < cx - 20) { const r = x > cx, ex = r ? cx + w : cx, ey = cy + h / 2, q = Math.min(26, Math.abs(x - ex) * .4) * (r ? 1 : -1); line = `M${x} ${y}L${ex + q} ${ey}L${ex} ${ey}`; }
@@ -56,13 +57,16 @@ function show() {
     const [h, p, b] = TEXT[stop], box = $('#intro'); box.firstElementChild.textContent = h; box.lastElementChild.textContent = p; $('#toggle').textContent = b;
   });
 }
-function open(p) { part = p; stop = 1; show(); }
+let at = 0, openAt = 0;
+function open(p) { part = p; openAt = at; stop = 1; show(); }
 function back() { if (part) { part = null; show(); } }
 const next = d => open(PARTS[(PARTS.indexOf(part) + d + PARTS.length) % PARTS.length]);
-function move(d) {
-  const now = performance.now(), to = Math.min(3, Math.max(0, stop + d));
-  if (part || to === stop || now < busy || !body.contains('ready')) return;
-  busy = now + 750; stop = to; show();
+// v: 0 to 3, from the page scroll
+export function seek(v) {
+  at = v; if (!body.contains('ready')) return;
+  const n = Math.min(3, Math.max(0, Math.round(v)));
+  if (part ? Math.abs(v - openAt) < .3 : n === stop) return;
+  part = null; stop = n; show();
 }
 
 export async function start() {
@@ -74,19 +78,12 @@ export async function start() {
   await Promise.race([picture(), new Promise(r => setTimeout(r, 8000))]);
   dispatchEvent(new CustomEvent('garage-load', { detail: 1 }));
   await window.blinkHold?.();
-  body.add('lights', 'ready');
+  body.add('lights', 'ready'); dispatchEvent(new Event('garage-ready')); seek(at);
   (async () => { for (const v of ['open', ...PARTS, 'inside', 'finale']) await get(v).decode().catch(() => {}); })();
-  $('#toggle').onclick = () => { stop = stop === 1 ? 0 : 1; show(); };
+  $('#toggle').onclick = () => window.garageGo(stop === 1 ? 0 : 1);
   $('#back').onclick = back; $('#next').onclick = () => next(1);
-  let roll = 0, quiet = 0;
-  addEventListener('wheel', e => { clearTimeout(quiet); quiet = setTimeout(() => { roll = 0; }, 160); roll += e.deltaY * (e.deltaMode ? 30 : 1); if (Math.abs(roll) > 60) { move(Math.sign(roll)); roll = 0; } }, { passive: true });
-  let y0 = null;
-  stage.style.touchAction = 'none';
-  stage.addEventListener('pointerdown', e => { y0 = e.clientY; });
-  stage.addEventListener('pointerup', e => { if (y0 === null) return; const d = y0 - e.clientY; y0 = null; if (Math.abs(d) > 40) move(Math.sign(d)); });
   addEventListener('keydown', e => {
     if (part) { if (e.key === 'Escape') back(); if (e.key === 'ArrowRight') next(1); if (e.key === 'ArrowLeft') next(-1); }
-    else if (e.key === 'ArrowDown') move(1); else if (e.key === 'ArrowUp') move(-1);
   });
   let wide = set(); addEventListener('resize', () => { if (set() !== wide) { wide = set(); show(); } else cards(); });
 }
