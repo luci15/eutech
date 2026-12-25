@@ -6,7 +6,7 @@ import { Reflector } from './vendor/Reflector.js';
 import { buildDoorLining } from './doors.js?v=28';
 import { buildEngine } from './engine.js?v=28';
 import { buildCabin } from './cabin.js?v=28';
-import { mountMenu, caption, nextSub } from './catalog.js?v=7';
+import { mountMenu, caption, nextSub } from './catalog.js?v=10';
 
 const $ = s => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -217,11 +217,12 @@ async function car() {
     const [, a, b] = n.name.match(/^(body|doorL|doorR|cover|wheel)\.?(.+)$/);
     const k = b.replace(/_\d+$/, ''); o.material = MATS[k === 'paint' && a.startsWith('door') ? 'doorpaint' : k]; o.frustumCulled = a !== 'body';
     o.renderOrder = o.material.transparent ? 2 : b === 'paint' ? -2 : b === 'trim' || b === 'black' || b === 'metal' ? 0 : -1;
+    o.userData.tag = a === 'body' || a === 'wheel' ? k : a + ':' + k;
     if (a === 'body' && /^(trim|black|metal|frit|badge|display|grip|hose|tank|spring|plenum|airbox|mesh)$/.test(b)) o.layers.set(1);
     (a === 'wheel' ? wheel : sub[a]).add(o);
   }
   const lining = new T.MeshPhysicalMaterial({ color: 0x101013, roughness: .9, specularIntensity: .3, sheen: .2, sheenRoughness: .6, sheenColor: new T.Color(0x30303a), side: T.DoubleSide }), thread = new T.MeshStandardMaterial({ color: 0xa50a10, roughness: .7 });
-  sub.doorL.add(buildDoorLining(T, -1, { lining, stitch: thread })); sub.doorR.add(buildDoorLining(T, 1, { lining, stitch: thread }));
+  for (const [d, s] of [['doorL', -1], ['doorR', 1]]) { const l = buildDoorLining(T, s, { lining, stitch: thread }); l.traverse(x => x.userData.tag = 'lining'); sub[d].add(l); }
   // brake: drilled disc, hat and caliper
   const disc = new T.MeshStandardMaterial({ color: 0x77797d, metalness: .8, roughness: .36 }), cal = new T.MeshPhysicalMaterial({ color: 0xa3070c, roughness: .35, clearcoat: 1 }), dark = new T.MeshStandardMaterial({ color: 0x0a0a0b });
   const sh = new T.Shape().absarc(0, 0, .218, 0, Math.PI * 2), hole = (r, a, q, n = 10) => sh.holes.push(new T.Path(Array.from({ length: n }, (_, i) => new T.Vector2(Math.cos(a) * r + Math.cos(-i / n * Math.PI * 2) * q, Math.sin(a) * r + Math.sin(-i / n * Math.PI * 2) * q))));
@@ -238,6 +239,7 @@ async function car() {
     for (const a of [-.54, .54]) { const q = new T.Mesh(pn, disc); q.position.set(Math.cos(a) * .197, Math.sin(a) * .197, .099); c.add(q); }
     const back = new T.Mesh(new T.CircleGeometry(.215, 48), dark); back.position.z = -.14; w.add(back);
     d.position.z = -.135; ht.position.z = -.115; c.position.z = -.165; c.rotation.z = (x > 0) === (z > 0) ? Math.PI * .95 : .05; w.add(d, ht, c);
+    for (const q of [d, ht, c]) q.traverse(y => y.userData.tag = 'brakes');
     w.position.set(x, .355, z * .97); if (z < 0) w.rotation.y = Math.PI;
     root.add(w);
   }
@@ -246,13 +248,13 @@ async function car() {
     cast: m({ color: 0x34363a, metalness: .75, roughness: .55 }), alloy: m({ color: 0x8d9095, metalness: 1, roughness: .33 }), cover: m({ color: 0x7c0b0e, metalness: .35, roughness: .42 }),
     black: m({ color: 0x0d0d0f, roughness: .5 }), accent: m({ color: 0x2b2d31, metalness: .6, roughness: .4 }), bolt: m({ color: 0xc2c5ca, metalness: 1, roughness: .24 }), loom: m({ color: 0x0b0b0c, roughness: .75 }), exhaust: MATS.exhaustPlain,
   });
-  v12.traverse(o => o.layers.set(1)); sub.body.add(v12); parts.v12 = v12;
+  v12.traverse(o => { o.layers.set(1); o.userData.tag = 'engine'; }); sub.body.add(v12); parts.v12 = v12;
   await document.fonts?.load('600 40px Saira').catch(() => {});
   const cab = buildCabin(T, {
     leather: new T.MeshPhysicalMaterial({ color: 0xa50a10, roughness: .5, sheen: .4, sheenRoughness: .5, sheenColor: new T.Color(0xff6a60) }), suede: m({ color: 0x0b0b0c, roughness: .95 }), stitch: m({ color: 0x2a0204, roughness: .8 }),
     carbon: phyPlain({ color: 0x121316, metalness: .45, roughness: .42, clearcoat: 1, clearcoatRoughness: .05 }), chrome: m({ color: 0xc9ccd0, metalness: 1, roughness: .2 }), gloss: m({ color: 0x060607, roughness: .15 }), dark: m({ color: 0x0c0c0e, metalness: .4, roughness: .5 }), anod: m({ color: 0xb00c10, metalness: .85, roughness: .24 }),
   });
-  cab.traverse(o => o.layers.set(1)); sub.body.add(cab); parts.lit = cab.userData.lit.map(x => [x, x.color.clone()]);
+  cab.traverse(o => { o.layers.set(1); o.userData.tag = 'cabin'; }); sub.body.add(cab); parts.lit = cab.userData.lit.map(x => [x, x.color.clone()]);
   // headlights: glow, and a beam each
   const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c2 = cv.getContext('2d'), gr = c2.createRadialGradient(128, 128, 0, 128, 128, 128);
   for (const [k, a] of [[0, 1], [.05, .9], [.13, .34], [.32, .1], [.65, .025], [1, 0]]) gr.addColorStop(k, `rgba(226,238,255,${a})`);
@@ -262,17 +264,39 @@ async function car() {
     const mk = (w, h, y, x) => { const g = new T.Sprite(new T.SpriteMaterial({ map, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, fog: false })); g.scale.set(w, h, 1); g.position.set(x, y, z * LAMP.z); g.visible = false; root.add(g); return g; };
     glows.push([mk(1.15, 1.15, LAMP.y, LAMP.x), .95], [mk(3.4, .13, LAMP.y, LAMP.x), .55], [mk(.26, .26, LAMP.y, LAMP.x), 1]);
   }
-  scene.add(root);
+  scene.add(root); carRoot = root;
   room = scene.children.filter(o => o !== root && !o.isLight && o !== key.target);
   shade = new T.Mesh(new T.PlaneGeometry(5.07 * 1024 / 760, 5.07 * 512 / 760).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: new T.TextureLoader().load(new URL('./img/shadow.webp', import.meta.url).href, wake), transparent: true, depthWrite: false, toneMapped: false, fog: false }));
   shade.position.set(-.02, .012, 0); shade.visible = false; scene.add(shade);
 }
+
+// ---------- x-ray: the car turns into a glass shell and the chosen product stays solid
+let carRoot = null, xray = null, xrayK = 0, xrayLive = null;
+const ghost = new T.ShaderMaterial({
+  uniforms: { k: { value: 0 } }, transparent: true, depthWrite: false, side: T.DoubleSide,
+  vertexShader: 'varying vec3 vN;varying vec3 vV;void main(){vec4 w=modelViewMatrix*vec4(position,1.);vV=-w.xyz;vN=normalMatrix*normal;gl_Position=projectionMatrix*w;}',
+  fragmentShader: `uniform float k;varying vec3 vN;varying vec3 vV;
+void main(){float f=1.-abs(dot(normalize(vN),normalize(vV)));float rim=pow(f,2.4);
+vec3 c=mix(vec3(.07,.075,.085),vec3(.62,.7,.82)*(.35+.9*rim),k);float a=mix(1.,.025+.42*rim,k);gl_FragColor=vec4(c,a);}`,
+});
+// tags: what stays solid, or null for the car as it is
+function glassify(tags) {
+  if (!carRoot) return;
+  carRoot.traverse(o => {
+    if (!o.isMesh) return;
+    o.userData.mat ??= o.material;
+    o.material = tags && !tags.includes(o.userData.tag) ? ghost : o.userData.mat;
+  });
+  xrayLive = tags;
+}
+function setXray(tags) { xray = tags; if (tags && xrayK > 0) glassify(tags); wake(); }
 
 // ---------- the ride: past the garage the room goes and the car alone floats over the page
 // r: { k: 0 nose-on in the garage to 1 on its way, yaw, phi, roll (degrees), px: length of the car on screen, x, y: its centre as a share of the screen, day, lamps, floor }
 let ride = null, goal = null, room = null, shade = null; const DARK = scene.background, RIDE_FOV = 24, MID = V(-.02, .5, 0);
 export function travel(r) {
   if (!room) return;
+  if (r?.k !== undefined && current) back();   // leaving the garage ends the close-up and the x-ray
   goal = r; wake();
 }
 const spins = [], LIMIT = (v, m) => Math.max(-m, Math.min(m, v));
@@ -358,7 +382,7 @@ function pose(now) {
   if (j === was && !busy && L === lit && drawn) return false;
   drawn = true; lit = L;
   o = j <= 1 ? j : 1 - smooth(2.3, 2.8, j);
-  parts.v12.visible = o > .3;
+  parts.v12.visible = o > .3 || xrayK > 0;
   hinge.doorL.rotation.x = (j > 1 ? o : smooth(0, .66, o)) * 1.36;
   hinge.doorR.rotation.x = -(j > 1 ? o : smooth(.1, .76, o)) * 1.36;
   swing();
@@ -399,6 +423,13 @@ function partShot(p) {
   const d = p.eye.clone().sub(p.look), f = !narrow() ? 1 : p.tall ?? (p.fov ? 1.05 : 1.28);
   return { eye: p.look.clone().addScaledVector(d, f), look: p.look.clone(), sx: narrow() ? 0 : -.05, sy: narrow() ? .1 : .03, fov: p.fov && (narrow() ? p.fov * 1.25 : p.fov) };
 }
+function xrayShot(p) {
+  const look = V(-.1, .42, 0), rear = p.at.x < -.3, high = p.id === 'interior';
+  const dir = high ? V(1.6, 4.2, -5.2) : rear ? V(-4.6, 2.5, -4.2) : V(4.7, 2.4, -4.2);
+  const f = narrow() ? 2.1 : Math.max(1.3, 2.05 / (vw / vh));
+  return { eye: look.clone().addScaledVector(dir, f), look, sx: narrow() ? 0 : -.07, sy: narrow() ? .14 : .05, fov: 30 };
+}
+const focusShot = () => focusX ? xrayShot(current) : partShot(current);
 const INTERIOR = { eye: V(-.2, .985, .02), look: V(.55, .6, .07), fov: 68 }, NOSE = { eye: V(6.1, .8, -.62), look: V(1.2, .68, 0) };
 const DOOR = [V(1.2, 1.25, -3.2), V(.55, 1, -1.1)], OUT = [V(.55, 1, -1.1), V(3.2, 1.2, -4)];
 const wide = p => { const f = narrow() ? 1.2 : 1; return { eye: p.look.clone().add(p.eye.clone().sub(p.look).multiplyScalar(f)), look: p.look.clone(), sx: 0, sy: 0, fov: p.fov }; };
@@ -451,23 +482,26 @@ function place(now) {
 function resize() {
   const box = $('#stage'); if (vw === box.clientWidth && vh === box.clientHeight) return;
   vw = box.clientWidth; vh = box.clientHeight; renderer.setSize(vw, vh); camera.aspect = vw / vh; camera.updateProjectionMatrix();
-  from = null; to = current ? partShot(current) : boot && !lifted ? above() : null; shot = to ?? story(); if (tags[0].el.isConnected) measure(); wake();
+  from = null; to = current ? focusShot() : boot && !lifted ? above() : null; shot = to ?? story(); if (tags[0].el.isConnected) measure(); wake();
 }
 
 // ---------- interface
 let sub = null, menu = null;
 const sync = () => menu?.show(document.body.classList.contains('ready') && chapter === 1 && !current);
 function choose(s) { sub = s; menu.mark(s); open(PARTS.find(p => p.id === s.view), s); }
+let focusX = null;
 function open(p, s = null) {
-  const stop = p.shut ? 0 : 1; if (jTo !== stop || j !== stop) go(stop, 1000);
+  focusX = s?.xray ?? null;
+  const stop = focusX || p.shut ? 0 : 1; if (jTo !== stop || j !== stop) go(stop, 1000);
   current = p; openAt = at; document.body.classList.add('focus'); sync();
   if (s) caption(s); else { $('#pt').textContent = p.name; $('#pd').textContent = p.text; }
   // the callout on the car names the sub-category
   for (const t of tags) if (t.part === p) { t.el.firstChild.textContent = s?.name ?? p.name; t.el.lastChild.textContent = s?.fact ?? p.fact; t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
   history.replaceState(null, '', '#' + (s?.id ?? p.id));
-  fly(partShot(p), Math.abs(j - stop) > .5 ? 1100 : 900);
+  setXray(focusX);
+  fly(focusShot(), Math.abs(j - stop) > .5 ? 1100 : 900);
 }
-function back() { if (!current) return; current = null; if (jTo !== 1) go(1, 1000); document.body.classList.remove('focus'); sync(); history.replaceState(null, '', location.pathname); fly(null, 950); }
+function back() { if (!current) return; current = null; focusX = null; setXray(null); if (jTo !== 1) go(1, 1000); document.body.classList.remove('focus'); sync(); history.replaceState(null, '', location.pathname); fly(null, 950); }
 const step = d => sub ? choose(nextSub(sub, d)) : open(PARTS[(PARTS.indexOf(current) + d + PARTS.length) % PARTS.length]);
 // callouts: a thin line from the part to a small card
 const NS = 'http://www.w3.org/2000/svg', wires = document.createElementNS(NS, 'svg'), tags = [];
@@ -485,7 +519,7 @@ function measure() { for (const t of tags) { t.w = t.el.offsetWidth; t.h = t.el.
 function pins(moving) {
   const ready = document.body.classList.contains('ready') && !moving, tall = narrow() || vw <= 700;
   for (const t of tags) {
-    const seen = t.main ? !current && j > .95 && j < 1.05 && (t.at.z > -.2 || camera.position.z < .4) : (t.part.shut ? o < .03 : o > .97) && (current === t.part || (!current && t.part.id === 'interior' && j > 1.95 && j < 2.05));
+    const seen = t.main ? !current && j > .95 && j < 1.05 && (t.at.z > -.2 || camera.position.z < .4) : (focusX || t.part.shut ? o < .03 : o > .97) && (current === t.part || (!current && t.part.id === 'interior' && j > 1.95 && j < 2.05));
     const on = ready && seen;
     if (on !== t.on) { t.on = on; t.el.classList.toggle('on', on); t.g.classList.toggle('on', on); if (t.main) t.el.tabIndex = on ? 0 : -1; }
     if (!on) continue;
@@ -515,6 +549,8 @@ function frame(now) {
   if (bayMix !== m) { bayMix = toward(bayMix, m, .8); lightFill(); swing(); dirty = 2; }
   if (tailMix !== k) { tailMix = toward(tailMix, k, .8); lightFill(); dirty = 2; }
   const sd = menu?.on ? 1 : 0; if (side !== sd) { side = toward(side, sd, .7); dirty = 2; }
+  const xk = xray ? 1 : 0;
+  if (xrayK !== xk) { if (xk && !xrayLive) glassify(xray); xrayK = toward(xrayK, xk, .55); ghost.uniforms.k.value = xrayK * xrayK * (3 - 2 * xrayK); if (!xrayK) glassify(null); dirty = 2; }
   if (a || b) dirty = 2;
   if (canvas.getBoundingClientRect().bottom <= 0) { dirty = 2; last = 0; return; }   // scrolled past: nothing to draw
   canvas.style.visibility = ride?.off ? 'hidden' : '';

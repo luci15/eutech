@@ -131,3 +131,4 @@ form?.addEventListener('submit', e => {
   location.href = `mailto:info@eutechgermany.de?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   note.textContent = 'Your email app should open now. If it does not, write to info@eutechgermany.de.';
 });
+
