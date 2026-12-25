@@ -1,24 +1,24 @@
 // The parts catalogue in three categories. A sub-category opens the car at the view that shows it.
-// view: a camera view id from car3d.js PARTS / views/data.json. Sub-categories follow the 2026 product catalogue.
+// view: a camera view id from car3d.js PARTS / views/data.json. xray: mesh tags kept solid while the rest of the car turns to glass (3D only). Sub-categories follow the 2026 product catalogue.
 export const CATS = [
   { id: 'mechanical', name: 'Mechanical Spare Parts', short: 'Mechanical', fact: 'Engine, cooling, suspension, brakes', subs: [
-    { id: 'engine', name: 'Engine', view: 'covers', fact: 'Manifolds, covers, timing, turbos', text: 'Intake manifolds, tappet covers and packings, timing kits and tensioners, damper crank pulleys, oil chambers, EGR valves, turbos and actuators, engine mountings.' },
-    { id: 'cooling', name: 'Cooling', view: 'covers', fact: 'Pumps, tanks, radiators', text: 'Water pumps, auxiliary coolant pumps, coolant tanks, thermostat elbows, oil coolers, radiator fans, return and overflow pipes.' },
-    { id: 'ac', name: 'Air conditioning', view: 'bonnet', fact: 'Compressors, condensers, blowers', text: 'AC compressors, radiator condensers and cooling coils, fan blowers.' },
-    { id: 'fuel', name: 'Fuel, air and filters', view: 'covers', fact: 'Fuel supply, hoses, filters', text: 'Fuel supply systems, air, coolant and fuel hoses, and all types of filters.' },
-    { id: 'suspension', name: 'Suspension and steering', view: 'struts', fact: 'Struts, air suspension, arms', text: 'Shock struts, Airmatic struts, bellow balloons, air pumps and valve blocks, strut mounts and kits, lower arms, links, tie rod ends, ball joints, bushings, power steering racks, spiral cables.' },
-    { id: 'brakes', name: 'Brakes and wheel bearings', view: 'brakes', fact: 'Pads, discs, sensors, bearings', text: 'Brake pads and discs, wear pad sensors, ABS wheel speed sensors, parking brake motors, wheel bearings.' },
-    { id: 'transmission', name: 'Transmission', view: 'covers', fact: 'Gearbox parts, clutch sets', text: 'Transmission parts, gear select modules, clutch sets.' },
-    { id: 'sensors', name: 'Sensors and electrics', view: 'covers', fact: 'Sensors, coils, modules', text: 'O2, NOx, EGT and lambda sensors, air mass (MAF) sensors, TPMS and parking sensors, heater plugs and ignition coils, modules, fuses and relays.' },
+    { id: 'engine', xray: ['engine', 'plenum', 'airbox', 'exhaust'], name: 'Engine', view: 'covers', fact: 'Manifolds, covers, timing, turbos', text: 'Intake manifolds, tappet covers and packings, timing kits and tensioners, damper crank pulleys, oil chambers, EGR valves, turbos and actuators, engine mountings.' },
+    { id: 'cooling', xray: ['tank', 'cover:tank', 'hose'], name: 'Cooling', view: 'covers', fact: 'Pumps, tanks, radiators', text: 'Water pumps, auxiliary coolant pumps, coolant tanks, thermostat elbows, oil coolers, radiator fans, return and overflow pipes.' },
+    { id: 'ac', xray: ['tank', 'cover:tank', 'hose'], name: 'Air conditioning', view: 'bonnet', fact: 'Compressors, condensers, blowers', text: 'AC compressors, radiator condensers and cooling coils, fan blowers.' },
+    { id: 'fuel', xray: ['hose', 'airbox', 'plenum'], name: 'Fuel, air and filters', view: 'covers', fact: 'Fuel supply, hoses, filters', text: 'Fuel supply systems, air, coolant and fuel hoses, and all types of filters.' },
+    { id: 'suspension', xray: ['spring', 'brakes', 'nut'], name: 'Suspension and steering', view: 'struts', fact: 'Struts, air suspension, arms', text: 'Shock struts, Airmatic struts, bellow balloons, air pumps and valve blocks, strut mounts and kits, lower arms, links, tie rod ends, ball joints, bushings, power steering racks, spiral cables.' },
+    { id: 'brakes', xray: ['brakes', 'nut'], name: 'Brakes and wheel bearings', view: 'brakes', fact: 'Pads, discs, sensors, bearings', text: 'Brake pads and discs, wear pad sensors, ABS wheel speed sensors, parking brake motors, wheel bearings.' },
+    { id: 'transmission', xray: ['engine', 'exhaust'], name: 'Transmission', view: 'covers', fact: 'Gearbox parts, clutch sets', text: 'Transmission parts, gear select modules, clutch sets.' },
+    { id: 'sensors', xray: ['engine', 'brakes'], name: 'Sensors and electrics', view: 'covers', fact: 'Sensors, coils, modules', text: 'O2, NOx, EGT and lambda sensors, air mass (MAF) sensors, TPMS and parking sensors, heater plugs and ignition coils, modules, fuses and relays.' },
   ] },
   { id: 'interior', name: 'Interior Cosmetic Parts', short: 'Interior', fact: 'Upgrade kits, vents, switches, trims', subs: [
-    { id: 'upgrade-kits', name: 'Interior upgrade kits', view: 'interior', fact: 'Wheel, digital dash', text: 'Interior upgrade kits: steering wheels, digital dashboards and trims.' },
-    { id: 'ac-vents', name: 'AC vents', view: 'interior', fact: 'Vents and bezels', text: 'AC vents and their trims.' },
-    { id: 'switches', name: 'Switches and buttons', view: 'interior', fact: 'Panels and buttons', text: 'Switches, switch panels and buttons.' },
-    { id: 'door-handles', name: 'Door handles and locks', view: 'interior', fact: 'Handles, locks, latches', text: 'Door handles, locks and latches.' },
-    { id: 'window-lifters', name: 'Window lifters', view: 'interior', fact: 'Regulators and motors', text: 'Window lifters for doors.' },
-    { id: 'trims', name: 'Cup holders and roller trims', view: 'interior', fact: 'Console trims', text: 'Cup holders and roller trims for the centre console.' },
-    { id: 'sunroof', name: 'Sunroof parts', view: 'interior', fact: 'Sunroof accessories', text: 'Sunroof parts and accessories.' },
+    { id: 'upgrade-kits', xray: ['cabin', 'red', 'doorL:red', 'doorR:red', 'doorL:doorcard', 'doorR:doorcard', 'lining'], name: 'Interior upgrade kits', view: 'interior', fact: 'Wheel, digital dash', text: 'Interior upgrade kits: steering wheels, digital dashboards and trims.' },
+    { id: 'ac-vents', xray: ['cabin', 'red', 'doorL:red', 'doorR:red', 'doorL:doorcard', 'doorR:doorcard', 'lining'], name: 'AC vents', view: 'interior', fact: 'Vents and bezels', text: 'AC vents and their trims.' },
+    { id: 'switches', xray: ['cabin', 'red', 'doorL:red', 'doorR:red', 'doorL:doorcard', 'doorR:doorcard', 'lining'], name: 'Switches and buttons', view: 'interior', fact: 'Panels and buttons', text: 'Switches, switch panels and buttons.' },
+    { id: 'door-handles', xray: ['cabin', 'red', 'doorL:red', 'doorR:red', 'doorL:doorcard', 'doorR:doorcard', 'lining'], name: 'Door handles and locks', view: 'interior', fact: 'Handles, locks, latches', text: 'Door handles, locks and latches.' },
+    { id: 'window-lifters', xray: ['cabin', 'red', 'doorL:red', 'doorR:red', 'doorL:doorcard', 'doorR:doorcard', 'lining'], name: 'Window lifters', view: 'interior', fact: 'Regulators and motors', text: 'Window lifters for doors.' },
+    { id: 'trims', xray: ['cabin', 'red', 'doorL:red', 'doorR:red', 'doorL:doorcard', 'doorR:doorcard', 'lining'], name: 'Cup holders and roller trims', view: 'interior', fact: 'Console trims', text: 'Cup holders and roller trims for the centre console.' },
+    { id: 'sunroof', xray: ['cabin', 'red', 'doorL:red', 'doorR:red', 'doorL:doorcard', 'doorR:doorcard', 'lining'], name: 'Sunroof parts', view: 'interior', fact: 'Sunroof accessories', text: 'Sunroof parts and accessories.' },
   ] },
   { id: 'exterior', name: 'Exterior Body Parts', short: 'Exterior', fact: 'Lights, panels, bumpers, body kits', subs: [
     { id: 'head-lights', name: 'Head lights', view: 'headlights', fact: 'Units, lenses, bulbs', text: 'Head lights, head light glass lenses, reflectors, fog covers, DRLs, halogen and LED bulbs.' },
