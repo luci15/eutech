@@ -1,0 +1,3 @@
+Brand logos from Simple Icons v16.41.0 (https://simpleicons.org), CC0 1.0.
+The marks remain trademarks of their owners; shown as "Parts for" the marques served.
+Inlined as a sprite in home/index.html (#marks).

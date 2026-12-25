@@ -6,6 +6,7 @@ import { Reflector } from './vendor/Reflector.js';
 import { buildDoorLining } from './doors.js?v=28';
 import { buildEngine } from './engine.js?v=28';
 import { buildCabin } from './cabin.js?v=28';
+import { mountMenu, caption, nextSub } from './catalog.js?v=7';
 
 const $ = s => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -312,14 +313,14 @@ let j = 0, jFrom = 0, jTo = 0, j0 = 0, jMs = 2600, scrub = null, o = 0, dirty = 
 const wake = () => { dirty = 3; };
 const TEXT = [
   ['Step inside the garage', 'Scroll to open the car and look around, or drag to turn it.', 'Open the car'],
-  ['Step inside the garage', 'Pick a card for a closer look, or keep scrolling.', 'Close the car'],
+  ['Step inside the garage', 'Pick a category to find your part, or keep scrolling.', 'Close the car'],
   ['The interior', 'Red seats fixed to a bare carbon tub, facing a racing wheel.', 'Back to car'],
   ['', '', 'Back to car'],
 ];
 function label() {
   const at = scrub ?? jTo, c = at > 2.5 ? 3 : at > 1.5 ? 2 : at > .5 ? 1 : 0;
   if (c === chapter) return;
-  const was = chapter; chapter = c; toggle.textContent = TEXT[c][2]; document.body.classList.toggle('finale', c === 3);
+  const was = chapter; chapter = c; sync(); toggle.textContent = TEXT[c][2]; document.body.classList.toggle('finale', c === 3);
   const box = $('#intro'), put = () => { box.firstElementChild.textContent = TEXT[c][0]; box.lastElementChild.textContent = TEXT[c][1]; };
   if (was < 0 || calm) return put();
   if (document.body.classList.contains('focus')) return put();
@@ -329,7 +330,7 @@ function go(to, ms) { scrub = null; jFrom = j; jTo = to; j0 = performance.now();
 // the page scrolls to the stop, and the scroll moves the car
 const press = () => (window.garageGo ?? go)(jTo > 0 || j > .5 ? (chapter === 1 ? 0 : 1) : 1);
 let pending = null, at = 0, openAt = 0;
-function ready() { document.body.classList.add('ready'); dispatchEvent(new Event('garage-ready')); if (pending !== null) { const v = pending; pending = null; seek(...v); } }
+function ready() { document.body.classList.add('ready'); sync(); dispatchEvent(new Event('garage-ready')); if (pending !== null) { const v = pending; pending = null; seek(...v); } }
 // from the page scroll. v: 0 to 3, blink: 0 to 1, how far the headlights are through their flashes in the dark
 export function seek(v, blink = 0) {
   if (!document.body.classList.contains('ready')) { pending = [v, blink]; return; }
@@ -376,7 +377,7 @@ function pose(now) {
 const swing = () => { hinge.cover.rotation.z = -(j > 1 ? o : smooth(.36, 1, o)) * (.8 + .82 * bayMix * bayMix * (3 - 2 * bayMix)); };
 let dt = .016;   // seconds since the last frame
 const toward = (v, to, s) => calm || Math.abs(to - v) <= dt / s ? to : v + Math.sign(to - v) * dt / s;
-let drawn = false, tailMix = 0, bayMix = 0, lampMix = 0, boot = 0, lifted = false;
+let side = 0, drawn = false, tailMix = 0, bayMix = 0, lampMix = 0, boot = 0, lifted = false;
 function lightFill() {
   if (dark > .5) { fill.position.copy(AT.nose); fill.intensity = Math.max(0, lit) * 1.6; return; }
   if (tailMix > .5) { fill.position.copy(AT.tail); fill.intensity = (tailMix - .5) * 34 * (1 - dark); return; }
@@ -391,8 +392,8 @@ const HOME_TALL = { eye: V(5.35, 1.75, -3.7), look: V(-.02, .62, 0) };
 const narrow = () => vw / vh < 1;
 function home() {
   // step back until the whole car fits
-  const H = narrow() ? HOME_TALL : HOME, d = H.eye.clone().sub(H.look), f = Math.max(1, (narrow() ? 1.26 : 1.52) / (vw / vh));
-  return { eye: HOME.look.clone().addScaledVector(d, f), look: HOME.look.clone().add(V(0, narrow() ? .1 : .02, 0)), sx: 0, sy: narrow() ? -.03 : 0 };
+  const H = narrow() ? HOME_TALL : HOME, d = H.eye.clone().sub(H.look), f = Math.max(1, (narrow() ? 1.26 : 1.52) / (vw / vh)) * (1 + (narrow() || vw <= 700 ? 0 : side * .2));
+  return { eye: HOME.look.clone().addScaledVector(d, f), look: HOME.look.clone().add(V(0, narrow() ? .1 : .02, 0)), sx: narrow() || vw <= 700 ? 0 : side * .1, sy: narrow() ? -.03 : 0 };
 }
 function partShot(p) {
   const d = p.eye.clone().sub(p.look), f = !narrow() ? 1 : p.tall ?? (p.fov ? 1.05 : 1.28);
@@ -454,15 +455,20 @@ function resize() {
 }
 
 // ---------- interface
-function open(p) {
+let sub = null, menu = null;
+const sync = () => menu?.show(document.body.classList.contains('ready') && chapter === 1 && !current);
+function choose(s) { sub = s; menu.mark(s); open(PARTS.find(p => p.id === s.view), s); }
+function open(p, s = null) {
   const stop = p.shut ? 0 : 1; if (jTo !== stop || j !== stop) go(stop, 1000);
-  current = p; openAt = at; document.body.classList.add('focus');
-  $('#pt').textContent = p.name; $('#pd').textContent = p.text;
-  history.replaceState(null, '', '#' + p.id);
+  current = p; openAt = at; document.body.classList.add('focus'); sync();
+  if (s) caption(s); else { $('#pt').textContent = p.name; $('#pd').textContent = p.text; }
+  // the callout on the car names the sub-category
+  for (const t of tags) if (t.part === p) { t.el.firstChild.textContent = s?.name ?? p.name; t.el.lastChild.textContent = s?.fact ?? p.fact; t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
+  history.replaceState(null, '', '#' + (s?.id ?? p.id));
   fly(partShot(p), Math.abs(j - stop) > .5 ? 1100 : 900);
 }
-function back() { if (!current) return; current = null; if (jTo !== 1) go(1, 1000); document.body.classList.remove('focus'); history.replaceState(null, '', location.pathname); fly(null, 950); }
-const step = d => open(PARTS[(PARTS.indexOf(current) + d + PARTS.length) % PARTS.length]);
+function back() { if (!current) return; current = null; if (jTo !== 1) go(1, 1000); document.body.classList.remove('focus'); sync(); history.replaceState(null, '', location.pathname); fly(null, 950); }
+const step = d => sub ? choose(nextSub(sub, d)) : open(PARTS[(PARTS.indexOf(current) + d + PARTS.length) % PARTS.length]);
 // callouts: a thin line from the part to a small card
 const NS = 'http://www.w3.org/2000/svg', wires = document.createElementNS(NS, 'svg'), tags = [];
 wires.id = 'wires'; wires.setAttribute('aria-hidden', 'true');
@@ -474,7 +480,7 @@ function callout(d, part, main) {
   l.setAttribute('pathLength', '1'); c.setAttribute('r', '3.5'); g.append(l, c); wires.append(g);
   tags.push({ ...d, el, g, l, c, part, main });
 }
-for (const p of PARTS) { callout(p, p, true); callout({ ...p, ...p.pin }, p, false); }
+for (const p of PARTS) callout({ ...p, ...p.pin }, p, false);
 function measure() { for (const t of tags) { t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; } }
 function pins(moving) {
   const ready = document.body.classList.contains('ready') && !moving, tall = narrow() || vw <= 700;
@@ -508,6 +514,7 @@ function frame(now) {
   if (lampMix !== h) { lampMix = toward(lampMix, h, .7); dirty = 2; }
   if (bayMix !== m) { bayMix = toward(bayMix, m, .8); lightFill(); swing(); dirty = 2; }
   if (tailMix !== k) { tailMix = toward(tailMix, k, .8); lightFill(); dirty = 2; }
+  const sd = menu?.on ? 1 : 0; if (side !== sd) { side = toward(side, sd, .7); dirty = 2; }
   if (a || b) dirty = 2;
   if (canvas.getBoundingClientRect().bottom <= 0) { dirty = 2; last = 0; return; }   // scrolled past: nothing to draw
   canvas.style.visibility = ride?.off ? 'hidden' : '';
@@ -536,7 +543,7 @@ export async function start() {
   place(performance.now()); renderer.render(scene, camera); progress(1); await new Promise(r => setTimeout(r, 350));
   $('#stage').replaceChildren(canvas); $('#pins').append(wires, ...tags.map(t => t.el)); measure(); document.fonts?.ready.then(() => { measure(); wake(); });
   document.body.classList.add('three');
-  toggle.onclick = press; label();
+  menu = mountMenu(choose); toggle.onclick = press; label();
   const stage = $('#stage'); let down = null, moved = false;
   stage.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; moved = false; stage.setPointerCapture(e.pointerId); });
   stage.addEventListener('pointermove', e => {
