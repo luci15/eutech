@@ -83,7 +83,7 @@ ScrollTrigger.create({ start: 0, end: 'max', onUpdate: move, onRefresh: () => { 
 if (!calm) {
   // headlines rise line by line out of a mask as the car arrives, with the scroll
   $$('.rise').forEach(el => SplitText.create(el, { type: 'lines', mask: 'lines', linesClass: 'ln', autoSplit: true, onSplit: s => gsap.from(s.lines, { yPercent: 125, stagger: .25, ease: 'power2.out', scrollTrigger: { trigger: el, start: 'top 95%', end: 'clamp(top 55%)', scrub: .4 } }) }));
-  $$('.fam li').forEach(li => gsap.from(li.children, { y: 60, opacity: 0, stagger: .1, ease: 'power2.out', scrollTrigger: { trigger: li, start: 'top bottom', end: 'top 72%', scrub: .4 } }));
+  $$('.fam>ul>li').forEach(li => gsap.from(li.children, { y: 60, opacity: 0, stagger: .1, ease: 'power2.out', scrollTrigger: { trigger: li, start: 'top bottom', end: 'top 72%', scrub: .4 } }));
   $$('.vals span').forEach((el, i) => gsap.fromTo(el, { xPercent: [-30, 0, 30][i], opacity: .1 }, { xPercent: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: el, start: 'top bottom', end: 'top 45%', scrub: true } }));
   gsap.fromTo('.photo', { scale: .86 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: '.photo', start: 'top bottom', end: 'top 30%', scrub: true } });
   gsap.fromTo('.de path', { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, ease: 'none', scrollTrigger: { trigger: '#family', start: 'top 60%', end: 'clamp(bottom bottom)', scrub: true } });
@@ -105,3 +105,29 @@ if (!calm) {
   Motion.hover('.btn', el => { Motion.animate(el, { scale: 1.015 }, spring); return () => Motion.animate(el, { scale: 1 }, spring); });
   Motion.press('.btn', el => { Motion.animate(el, { scale: .98 }, spring); return () => Motion.animate(el, { scale: 1 }, spring); });
 }
+
+// ---------- nav: the phone menu covers the page and holds the scroll
+const burger = $('.burger'), sheet = $('#menu');
+const setMenu = v => { burger.setAttribute('aria-expanded', v); document.body.classList.toggle('nav-open', v); sheet.inert = !v; if (v) lenis?.stop(); else lenis?.start(); };
+burger.addEventListener('click', () => setMenu(burger.getAttribute('aria-expanded') !== 'true'));
+sheet.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('nav-open')) { setMenu(false); burger.focus(); } });
+matchMedia('(min-width:901px)').addEventListener('change', e => { if (e.matches) setMenu(false); });
+
+// ---------- products: "See it on the car" drives back to the garage with that category open
+$$('[data-cat]').forEach(b => b.addEventListener('click', () => { window.garageGo(1); dispatchEvent(new CustomEvent('garage-cat', { detail: b.dataset.cat })); }));
+
+// ---------- contact: the enquiry opens the reader's email app, filled in
+const form = $('#enquiry');
+form?.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(form)), need = ['name', 'email', 'car', 'part'];
+  let bad = null;
+  for (const k of need) { const el = form.elements[k], miss = !String(f[k] ?? '').trim() || (k === 'email' && !el.checkValidity()); el.classList.toggle('bad', miss); el.setAttribute('aria-invalid', miss); if (miss && !bad) bad = el; }
+  const note = $('.note', form);
+  if (bad) { note.textContent = 'Please fill in the highlighted fields.'; bad.focus(); return; }
+  const subject = `Enquiry: ${f.part} for ${f.car}`;
+  const body = [`Name: ${f.name}`, `Email: ${f.email}`, `Car: ${f.car}`, `Category: ${f.cat}`, `Part: ${f.part}`, '', f.msg || ''].join('\n');
+  location.href = `mailto:info@eutechgermany.de?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  note.textContent = 'Your email app should open now. If it does not, write to info@eutechgermany.de.';
+});

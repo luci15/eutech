@@ -6,7 +6,7 @@ import { Reflector } from './vendor/Reflector.js';
 import { buildDoorLining } from './doors.js?v=28';
 import { buildEngine } from './engine.js?v=28';
 import { buildCabin } from './cabin.js?v=28';
-import { mountMenu, caption, nextSub } from './catalog.js?v=6';
+import { mountMenu, caption, nextSub } from './catalog.js?v=7';
 
 const $ = s => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;

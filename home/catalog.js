@@ -90,6 +90,8 @@ export function mountMenu(pick) {
     if (focus) box.querySelector('li button')?.focus({ preventScroll: true });
   }
   draw();
+  // a category picked further down the page opens here
+  addEventListener('garage-cat', e => { const c = CATS.find(x => x.id === e.detail); if (c) { cat = c; draw(); } });
   let on = false, wide = innerWidth <= 700 || innerWidth < innerHeight;
   addEventListener('resize', () => { const w = innerWidth <= 700 || innerWidth < innerHeight; if (w !== wide) { wide = w; draw(); } });
   return {
