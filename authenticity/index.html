@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Genuine Product – EÜ TECH</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <meta name="description" content="This is a genuine EÜ TECH product — authentic and verified, engineered in Germany.">
 <meta name="theme-color" content="#f3f0ea">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -134,12 +135,12 @@
   .sweep{position:absolute;top:-20%;bottom:-20%;width:40%;left:-70%;pointer-events:none;transform:skewX(-18deg);
     background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);mix-blend-mode:soft-light}
   .ready .sweep{animation:sweep 1.1s cubic-bezier(.45,0,.2,1) .8s forwards}
-  @keyframes sweep{to{left:140%}}
-  .peel{position:absolute;top:0;right:0;width:58px;height:58px;z-index:5;pointer-events:none;
+  @keyframes sweep{to{translate:525% 0}}
+  .peel{transform-origin:100% 0;position:absolute;top:0;right:0;width:58px;height:58px;z-index:5;pointer-events:none;
     background:linear-gradient(225deg,var(--bg) 0 50%,#e8e1d3 50%,#fffaf1 74%,#f1eadb 100%);
     box-shadow:-3px 3px 6px rgba(40,30,15,.12);border-bottom-left-radius:5px}
   .ready .peel{animation:peel .7s cubic-bezier(.33,1,.68,1) .62s forwards}
-  @keyframes peel{to{width:0;height:0;box-shadow:none}}
+  @keyframes peel{to{scale:0}}
 
   /* ---------- CTA ---------- */
   .cta{padding:clamp(40px,8vh,88px) 0 clamp(40px,7vh,80px)}
