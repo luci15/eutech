@@ -12,13 +12,29 @@ RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301,NE]
 RewriteCond %{HTTPS} off
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301,NE]
 
-# /home -> /home/, /authenticity -> /authenticity/
+# /xEE398Vu15 -> /xEE398Vu15/, /authenticity -> /authenticity/
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^(.*[^/])$ /$1/ [L,R=301]
 
 AddType application/javascript .js
 AddType model/gltf-binary .glb
 AddType image/webp .webp
+AddType image/svg+xml .svg
+
+# Security: only our own files run, no framing by other sites, always HTTPS
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
+</IfModule>
+# Hidden files and notes stay private
+RedirectMatch 404 /\.(?!well-known)
+<FilesMatch "\.(md|log|zip|py)$">
+  Require all denied
+</FilesMatch>
 
 # Compression
 <IfModule mod_deflate.c>
