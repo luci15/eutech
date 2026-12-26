@@ -14,7 +14,7 @@ const stage = $('#stage'), pins = $('#pins'), wires = document.createElementNS('
 let data, stop = 0, part = null, turn = 0, menu = null;
 const W = () => stage.clientWidth, H = () => stage.clientHeight;
 const set = () => W() / H() < 1 ? 'tall' : 'wide';
-const file = v => new URL(`${set()}-${v}.webp?v=12`, HERE).href;
+const file = v => new URL(`${set()}-${v}.webp?v=13`, HERE).href;
 const listed = () => !part && stop === 1 && !!menu?.cat;   // the parts card is open: on wide screens the car stands further left
 const view = () => part ? part.id : listed() && set() === 'wide' ? 'menu' : STOPS[stop];
 
@@ -67,7 +67,7 @@ export function seek(v, blink, round = 0) {
 }
 
 export async function start() {
-  data = await (await fetch(new URL('data.json?v=12', HERE))).json();
+  data = await (await fetch(new URL('data.json?v=13', HERE))).json();
   document.head.append(Object.assign(document.createElement('style'), { textContent: '.still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}' }));
   $('#intro').lastElementChild.textContent = TEXT[0][1];
   menu = mountMenu(choose, () => { if (!part && stop === 1) show(); });

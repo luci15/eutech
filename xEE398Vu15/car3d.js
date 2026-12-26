@@ -5,13 +5,13 @@ import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 
 import { Reflector } from './vendor/Reflector.js?v=2';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js?v=2';
-import { buildDoorLining, buildMirrorGlass, mirrorMaterial, mirrorSpot, takeMirror } from './doors.js?v=33';
+import { buildDoorLining, buildMirrorGlass, mirrorMaterial, mirrorSpot, buildLock, takeLock, takeMirror } from './doors.js?v=36';
 import { engineItem } from './engine.js?v=30';
 import { buildCabin } from './cabin.js?v=32';
-import { buildExtras } from './extras.js?v=57';
+import { buildExtras } from './extras.js?v=58';
 import { weld } from './weld.js?v=1';
 import { mountMenu, caption, nextSub, callout, CATS, SUBS } from './catalog.js?v=14';
-import { SHOTS, CAT_AT } from './shots.js?v=56';
+import { SHOTS, CAT_AT } from './shots.js?v=61';
 
 const $ = s => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -233,6 +233,10 @@ function pack(group) {
   }
 }
 const LAMP = { x: 2.02, y: .53, z: .72 }, glows = [];
+const lockFinish = {   // the lock on the door sill
+  plate: new T.MeshPhysicalMaterial({ color: 0x8e070c, metalness: .8, roughness: .38, clearcoat: .35, clearcoatRoughness: .22 }), bolt: new T.MeshStandardMaterial({ color: 0xc6c9ce, metalness: 1, roughness: .24 }), steel: new T.MeshStandardMaterial({ color: 0x9a9da3, metalness: 1, roughness: .32 }),
+  dark: new T.MeshStandardMaterial({ color: 0x0b0b0d, metalness: .3, roughness: .6 }), grip: phyPlain({ color: 0x17181b, metalness: .45, roughness: .4, clearcoat: 1, clearcoatRoughness: .06 }), tray: phyPlain({ color: 0x25262a, metalness: .4, roughness: .45, clearcoat: .8, clearcoatRoughness: .1 }), line: new T.MeshStandardMaterial({ color: 0xc40c12, roughness: .45 }),
+};
 const indoors = [];   // cabin detail nobody can see while the car is shut
 const hinge = {}, parts = {}, sub3d = {};
 const toggle = $('#toggle');
@@ -266,6 +270,7 @@ async function car() {
   parts.lit = [...cab.userData.lit, ...more.lit].map(x => [x, x.color.clone()]);
   const silver = mirrorMaterial(T); parts.lit.push([silver, silver.color.clone()]);
   for (const [d, s] of [['doorL', -1], ['doorR', 1]]) { const l = buildMirrorGlass(T, s, silver); l.userData = { own: true, tag: 'mirror' }; l.position.set(...mirrorSpot(s)); sub.body.add(l); }
+  for (const z of [-1, 1]) for (const m of [...buildLock(T, z, lockFinish).children]) { m.userData = { own: true, tag: 'handles' }; m.layers.set(1); sub.body.add(m); }
   await breath();
   for (const k of ['body', 'doorL', 'doorR']) pack(sub[k]);
   root.traverse(o => { if (o.isMesh && !o.userData.own) o.geometry = weld(T, o.geometry); if (o.isMesh && /^(vents|switches|cups|lining)$/.test(o.userData.tag)) indoors.push(o); });
@@ -301,6 +306,7 @@ async function car() {
       m.userData = { own: true, tag: 'mirror' }; m.position.set(...mirrorSpot(s)); m.renderOrder = o.renderOrder; sub.body.add(m);
       cap.userData = { own: true, tag: o.userData.tag }; cap.renderOrder = o.renderOrder; sub[a].add(cap);
     }
+    if (a === 'body' && /^(trim|black|carbon)$/.test(k)) { const r = takeLock(T, o); if (r) { const m = new T.Mesh(r, lockFinish.bolt); m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); m.layers.set(1); m.userData = { own: true, tag: 'handles' }; sub.body.add(m); } }
     (a === 'wheel' ? wheel : sub[a]).add(o);
   }
   // brake: drilled disc, hat and caliper
@@ -343,7 +349,7 @@ async function car() {
 
 // ---------- parts nobody can see at first. What sits under the bodywork shows in its own see-through view only; the engine and the
 // cabin detail show once the doors open. A worker draws them while the car arrives; one that is asked for earlier is built on the spot.
-const hidden = { left: [], of: null, ready: [], started: false, worker: false }, SOON = ['engine', 'vents', 'switches', 'cups', 'handles'];
+const hidden = { left: [], of: null, ready: [], started: false, worker: false }, SOON = ['engine', 'vents', 'switches', 'cups'];
 function fit(p) {
   const under = p.tag.startsWith('x:'), o = new T.Mesh(p.geo, hidden.of(p.key)); o.userData = { tag: p.tag, under }; o.visible = !under; o.layers.set(1); o.renderOrder = o.material.transparent ? 2 : 0;
   (p.where === 'engine' ? parts.v12 : sub3d[p.where]).add(o);
@@ -628,7 +634,8 @@ function open(p, s) {
   const was = current; current = p; walk = walkTo = 0; openAt = at; document.body.classList.add('focus'); sync(); caption(s);
   history.replaceState(null, '', '#' + p.id);
   // parts are shown with the car closed; on the way into the cabin the doors wait until the camera is through
-  if (jTo !== 0 || j !== 0) { go(0, p.inside ? 700 : 1000); if (p.inside && !was) j0 += 650; }
+  // ajar: a part that only shows with the doors up
+  const up = p.ajar ? 1 : 0; if (jTo !== up || j !== up) { go(up, p.inside ? 700 : 1000); if (p.inside && !was && !up) j0 += 650; }
   glassOnly = p.panel ?? null; setXray(p.solid ?? null);
   fly(focusShot(), was ? (was.inside === p.inside ? 900 : 1150) : p.inside ? 1300 : 1050);
 }
@@ -644,7 +651,7 @@ function measure() { for (const t of tags) { if (t.cat) t.el.firstElementChild.t
 function pins(moving) {
   const ready = document.body.classList.contains('ready') && !moving, tall = narrow() || vw <= 700;
   for (const t of tags) {
-    const seen = t.cat ? !current && !!menu?.on && !menu.cat && o > .9 && j < 1.05 && walk < .03 : current ? current === t.part && o < .03 : t.part.id === 'upgrade-kits' && j > 1.95 && j < 2.05;
+    const seen = t.cat ? !current && !!menu?.on && !menu.cat && o > .9 && j < 1.05 && walk < .03 : current ? current === t.part && (t.part.ajar ? o > .97 : o < .03) : t.part.id === 'upgrade-kits' && j > 1.95 && j < 2.05;
     const on = ready && seen;
     if (on !== t.up) { t.up = on; t.on(on); }
     if (!on) continue;

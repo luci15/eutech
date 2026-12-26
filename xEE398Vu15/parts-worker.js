@@ -1,5 +1,5 @@
 // Draws the parts under the bodywork away from the page, so nothing stutters while they are made. Used by car3d.js.
-const [T, { buildExtras }, { engineItem }, { weld }] = await Promise.all([import('./vendor/three.module.min.js'), import('./extras.js?v=57'), import('./engine.js?v=30'), import('./weld.js?v=1')]);
+const [T, { buildExtras }, { engineItem }, { weld }] = await Promise.all([import('./vendor/three.module.min.js'), import('./extras.js?v=58'), import('./engine.js?v=30'), import('./weld.js?v=1')]);
 const { later } = buildExtras(T, new T.MeshBasicMaterial(), true);
 for (const l of [engineItem(T), ...later].sort((a, b) => !!b.soon - !!a.soon)) {
   const move = [], pieces = l.build().map(p => {

@@ -40,7 +40,7 @@ export function buildExtras(T, carbon, onlyLater = false) {
   const nameOf = m => { const k = Object.keys(M).find(k => M[k] === m); if (k) return k; for (const [a, b] of both) if (b === m) return '+' + nameOf(a); };
   out.materialOf = k => k[0] === '+' ? sided(M[k.slice(1)]) : M[k];
   function part(where, tag, f) {
-    const soon = /^(vents|switches|cups|handles)$/.test(tag);   // seen once the doors open
+    const soon = /^(vents|switches|cups)$/.test(tag);   // seen once the doors open
     if (soon || tag.startsWith('x:')) { const id = out.later.length; out.later.push({ id, where, tag, soon, build: () => draw(f).map(([m, geo]) => ({ where, tag, key: nameOf(m), geo })) }); return; }
     if (onlyLater) return;
     for (const [m, geo] of draw(f)) { const o = new T.Mesh(geo, m); o.userData.tag = tag; o.layers.set(1); o.renderOrder = m.transparent ? 2 : 0; out[where].add(o); }
@@ -52,7 +52,7 @@ export function buildExtras(T, carbon, onlyLater = false) {
     return [...by].map(([m, l]) => [m, mergeGeometries(l)]);
   }
 
-  // ---------- cabin: AC vents. Turbine outlets, two either side of the dash screen and two for the passenger
+  // ---------- cabin: AC vents. Turbine outlets, two either side of the dash screen and two for the passenger. Placed so the whole ring stands clear of the dash
   const vent = (p, turn, R = .036) => sub(p, [0, -PI / 2 + turn, 0], () => {   // local z points at the seats
     add(lathe([[R * .98, -.075], [R * 1.02, -.01], [R * 1.2, .004], [R * 1.24, .01], [R * 1.16, .0155], [R * 1.02, .013], [R * .97, .004], [R * .94, -.05]]).rotateX(PI / 2), M.carbon);
     add(ring(R * 1.0, .0021, 'z'), M.red, [0, 0, .0135]);
@@ -62,7 +62,7 @@ export function buildExtras(T, carbon, onlyLater = false) {
     add(lathe([[0, .012], [R * .16, .0115], [R * .25, .007], [R * .27, -.012]]).rotateX(PI / 2), M.gloss); add(ring(R * .2, .0009, 'z', 28), M.red, [0, 0, .0108]);
     add(block(.004, .011, .004, .0015, .001), M.steel, [0, R * 1.12, .015]);
   });
-  part('body', 'vents', () => { vent([.65, .752, .064], .12); vent([.65, .74, .53], -.12); vent([.648, .632, -.25], -.05); vent([.69, .632, -.47], -.2); });
+  part('body', 'vents', () => { vent([.65, .779, .064], .12); vent([.65, .779, .53], -.12); vent([.606, .632, -.25], -.05); vent([.665, .632, -.47], -.2); });
 
   // ---------- cabin: switch panel on the centre stack
   part('body', 'switches', () => {
@@ -106,21 +106,10 @@ export function buildExtras(T, carbon, onlyLater = false) {
     add(block(.012, .008, .05, .003, .0015), M.alloy, [.045, .0385, 0]); for (const z of [-.0445, .0445]) add(block(.118, .004, .004, .001, .0008), M.alloy, [.093, .0375, z]);
   }));
 
-  // ---------- doors: release handle, lock and switches on the inner panel; window lifter inside the door
+  // ---------- doors: window lifter inside the door. The lock is the car's own, on the sill: takeLock in doors.js
   for (const [door, s] of [['doorL', -1], ['doorR', 1]]) {
     const inward = f => sub([0, 0, 0], [0, 0, 0], g => { f(); if (s > 0) { g.traverse(o => { if (o.isMesh) o.geometry = o.geometry.clone(); }); g.scale.z = -1; } });
     const flip = f => inward(f);   // drawn for the -z door, mirrored for the other
-    part(door, 'handles', () => flip(() => {
-      sub([.185, .567, -.692], [-.1, 0, 0], () => {   // local z points into the cabin
-        add(block(.2, .068, .014, .03, .004), M.carbon); add(block(.128, .046, .004, .02, .0015), M.black, [-.022, 0, .0075]);
-        pipe([[-.078, 0, .006], [-.07, .001, .024], [-.03, .002, .031], [.012, .002, .029], [.03, 0, .018]], .0062, M.steel, 50); add(cyl(.0095, .016, 'z'), M.alloy, [.03, 0, .012]); add(cyl(.0055, .004, 'z', .0055, 6), M.steel, [.03, 0, .021]);
-        add(ring(.0135, .0016, 'z'), M.red, [.072, 0, .0085]); add(cyl(.0118, .01, 'z', .0105), M.gloss, [.072, 0, .011]); add(block(.004, .015, .008, .0015, .001), M.steel, [.072, 0, .018]);
-        for (const x of [-.09, .09]) add(cyl(.0032, .003, 'z', .0032, 6), M.steel, [x, 0, .0082]);
-      });
-      sub([.475, .575, -.668], [-.12, -.06, 0], () => { add(block(.1, .05, .012, .014, .003), M.carbon); for (const x of [-.024, .024]) { add(block(.038, .03, .01, .006, .002), M.gloss, [x, 0, .008], [x > 0 ? .1 : -.06, 0, 0]); add(block(.012, .002, .001, .0008, .0003), M.white, [x, .008, .0137]); } });
-      // latch and striker on the rear edge of the door
-      sub([-.235, .6, -.775], [0, .5, 0], () => { add(block(.06, .1, .03, .01, .003), M.cast); add(block(.012, .05, .012, .004, .002), M.steel, [-.008, 0, .018]); for (const y of [-.038, .038]) add(cyl(.0045, .004, 'z', .0045, 6), M.steel, [.012, y, .017]); });
-    }));
     part(door, 'x:lift', () => flip(() => {
       const Z = -.772, rail = x => { add(block(.026, .4, .006, .004, .0015), M.alloy, [x, .6, Z]); for (const d of [-.0125, .0125]) add(block(.003, .4, .013, .001, .0008), M.alloy, [x + d, .6, Z + .006]); for (const y of [.425, .5, .7, .775]) add(cyl(.005, .005, 'z', .005, 6), M.steel, [x, y, Z + .006]); };
       rail(.08); rail(.43);

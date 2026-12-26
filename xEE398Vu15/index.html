@@ -14,19 +14,19 @@
 <link rel="preload" as="fetch" crossorigin href="./model/apollo.glb?v=29">
 <link rel="modulepreload" href="./vendor/three.module.min.js">
 <link rel="modulepreload" href="./page.js?v=24">
-<link rel="modulepreload" href="./car3d.js?v=105">
+<link rel="modulepreload" href="./car3d.js?v=111">
 <link rel="modulepreload" href="./vendor/GLTFLoader.js?v=2">
 <link rel="modulepreload" href="./vendor/meshopt_decoder.module.js">
 <link rel="modulepreload" href="./vendor/Reflector.js?v=2">
 <link rel="modulepreload" href="./vendor/BufferGeometryUtils.js?v=2">
-<link rel="modulepreload" href="./doors.js?v=33">
+<link rel="modulepreload" href="./doors.js?v=36">
 <link rel="modulepreload" href="./engine.js?v=30">
 <link rel="modulepreload" href="./cabin.js?v=32">
-<link rel="modulepreload" href="./extras.js?v=57">
+<link rel="modulepreload" href="./extras.js?v=58">
 <link rel="modulepreload" href="./weld.js?v=1">
 <link rel="prefetch" as="image" href="./img/cabin/dash.webp?v=1">
 <link rel="modulepreload" href="./catalog.js?v=14">
-<link rel="modulepreload" href="./shots.js?v=56">
+<link rel="modulepreload" href="./shots.js?v=61">
 <script>if(!location.hash){history.scrollRestoration='manual';document.documentElement.classList.add('hold')}</script>
 <style>
 :root{--ink:#f5f3ef;--mute:#a29d97;--orange:#eea93c;--red:#c94029;--head:"Arial Black",Arial,Helvetica,sans-serif;--line:rgba(245,243,239,.16);--ease:cubic-bezier(.22,.7,.2,1)}
@@ -355,11 +355,11 @@ const run = async m => { (await page()).drive(m); return m.start(); };
 const run3d = m => { const done = m.start(); window.pageReady = page().then(p => p.drive(m)); return Promise.all([done, window.pageReady]); };
 const lost = e => { console.error(e); fail('The car did not load', 'Check the connection and try again.', String(e?.message || e)); };
 // live 3D where the browser allows it, otherwise pictures rendered from the same 3D car
-const pictures = () => import('./still.js?v=49').then(run).catch(lost);
+const pictures = () => import('./still.js?v=50').then(run).catch(lost);
 const gl = window.openGL();
 if (!gl) pictures();
 else {
-  import('./car3d.js?v=105').then(m => (window.car = m.dbg, run3d(m))).catch(lost);
+  import('./car3d.js?v=111').then(m => (window.car = m.dbg, run3d(m))).catch(lost);
 }
 </script>
 </body>
