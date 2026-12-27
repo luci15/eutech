@@ -244,7 +244,10 @@ MeshoptDecoder.useWorkers?.(Math.min(2, (navigator.hardwareConcurrency || 2) - 1
 const breath = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });   // lets the page breathe between two pieces of work
 async function car() {
   // everything the file does not hold is made while it is on its way
-  const file = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('./model/apollo.glb?v=29', import.meta.url).href, e => progress(.12 + .6 * Math.min(1, e.loaded / (e.total || 2041408))));
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), here = new URL('./model/', import.meta.url).href, got = f => progress(.12 + .6 * Math.min(1, f));
+  // index.html starts this download first thing and looks after it: see there
+  if (window.carFile) carFile.on = got;
+  const file = window.carFile ? carFile.done.then(b => loader.parseAsync(b, here)) : loader.loadAsync(here + 'apollo.glb?v=29', e => got(e.loaded / (e.total || 2041408)));
   file.catch(() => {});
   const root = new T.Group(), sub = sub3d;
   const grp = (n, x, y, z) => { const p = new T.Group(); p.position.set(x, y, z); root.add(p); const c = new T.Group(); c.position.set(-x, -y, -z); p.add(c); sub[n] = c; hinge[n] = p; };
@@ -766,7 +769,7 @@ function early() {
   for (const m of Object.values(MATS)) box.add(new T.Mesh(g, m)); box.add(new T.Mesh(g, ghost));
   const quiet = p => p.catch(() => {}); quiet(renderer.compileAsync(box, camera, scene)); renderer.setRenderTarget(mirror); quiet(renderer.compileAsync(box, camera, scene)); renderer.setRenderTarget(null); quiet(average.build());
 }
-const progress = v => dispatchEvent(new CustomEvent('garage-load', { detail: v }));
+let shownTo = 0; const progress = v => dispatchEvent(new CustomEvent('garage-load', { detail: shownTo = Math.max(shownTo, v) }));
 export async function start() {
   progress(.12); shell(); early(); await car(); resize(); progress(.8);
   shade.visible = true;   // ready before the car first leaves the room

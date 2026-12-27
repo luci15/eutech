@@ -12,6 +12,12 @@ RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301,NE]
 RewriteCond %{HTTPS} off
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301,NE]
 
+# The same pages whatever the capital letters: phones and people change them
+RewriteCond %{REQUEST_URI} !^/xEE398Vu15(/|$)
+RewriteRule ^xee398vu15(?:/(.*))?$ /xEE398Vu15/$1 [NC,L,R=301]
+RewriteCond %{REQUEST_URI} !^/authenticity(/|$)
+RewriteRule ^authenticity(?:/(.*))?$ /authenticity/$1 [NC,L,R=301]
+
 # /xEE398Vu15 -> /xEE398Vu15/, /authenticity -> /authenticity/
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^(.*[^/])$ /$1/ [L,R=301]
@@ -38,7 +44,7 @@ RedirectMatch 404 /\.(?!well-known)
 
 # Compression
 <IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE text/html text/css application/javascript image/svg+xml
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript image/svg+xml model/gltf-binary application/json
 </IfModule>
 
 # Caching
