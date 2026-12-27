@@ -12,43 +12,35 @@
 <meta property="og:image" content="https://eutechgermany.de/xEE398Vu15/views/wide-open.webp">
 <meta name="theme-color" content="#060607">
 <script>
-// the car file. A connection that hangs or drops is tried again; if it never comes the page goes on with pictures, see the end of the page
+// the car file: a connection that hangs or drops goes on where it stopped. A worker unpacks it (carfile.js)
 if(!location.search.includes('no3d'))window.carFile=(()=>{
-  const f={part:0,on:null,t0:performance.now(),off:false},SIZE=2041408,wait=ms=>new Promise(r=>setTimeout(r,ms));
-  let ctl;f.stop=()=>{f.off=true;ctl?.abort()};
-  const once=async()=>{
-    ctl=new AbortController();let quiet=setTimeout(()=>ctl.abort(),7000);const alive=()=>{clearTimeout(quiet);quiet=setTimeout(()=>ctl.abort(),7000)};
+  const f={on:null,off:false},SIZE=1041121,wait=ms=>new Promise(r=>setTimeout(r,ms));let all=new Uint8Array(SIZE),n=0,ctl;f.stop=()=>{f.off=true;ctl?.abort()};
+  const piece=async()=>{
+    ctl=new AbortController();let quiet;const alive=()=>{clearTimeout(quiet);quiet=setTimeout(()=>ctl.abort(),9000)};alive();
     try{
-      const r=await fetch('./model/apollo.glb?v=29',{signal:ctl.signal});if(!r.ok)throw Error('car file '+r.status);
-      if(!r.body?.getReader){clearTimeout(quiet);return await r.arrayBuffer()}
-      const read=r.body.getReader(),list=[];let n=0;
-      for(;;){const{done,value}=await read.read();if(done)break;alive();list.push(value);n+=value.length;f.part=Math.min(1,n/SIZE);f.on?.(f.part)}
+      const r=await fetch('./model/apollo.car?v=1',{signal:ctl.signal,priority:'high',...(n&&{headers:{Range:'bytes='+n+'-'}})});if(!r.ok)throw Error('car file '+r.status);if(r.status!==206)n=0;
+      const add=v=>{if(n+v.length>SIZE)throw Error('car file too long');all.set(v,n);n+=v.length;f.on?.(n/SIZE)};
+      if(!r.body?.getReader)add(new Uint8Array(await r.arrayBuffer()));else for(const read=r.body.getReader();;){const{done,value}=await read.read();if(done)break;alive();add(value)}
       if(n!==SIZE)throw Error('car file cut short');
-      const all=new Uint8Array(n);let at=0;for(const p of list){all.set(p,at);at+=p.length}return all.buffer;
     }finally{clearTimeout(quiet)}
   };
-  f.done=(async()=>{for(let i=1;;i++){try{return await once()}catch(e){if(f.off||i>2||performance.now()>13000)throw e;f.part=0;f.t0=performance.now();await wait(500*i)}}})();
-  f.done.catch(()=>f.failed=true);return f;
+  // unpacked beside the page, or in it where a worker is not allowed
+  let helper=null,stone;f.stone=new Promise(r=>stone=r);try{helper=new Worker('./carfile.js?v=1',{type:'module'});helper.onerror=()=>{helper=null;stone(null)};helper.onmessage=e=>stone(e.data.stone)}catch{stone(null)}
+  const unpack=()=>new Promise((good,bad)=>{const here=()=>import('./carfile.js?v=1').then(m=>good(m.unpack(all.buffer))).catch(bad);if(!helper)return here();helper.onerror=()=>{stone(null);here()};helper.onmessage=e=>{if(e.data.stone)return stone(e.data.stone);good(e.data.car);all=null;helper.terminate()};helper.postMessage(all.buffer)});
+  let arrived;f.got=new Promise(r=>arrived=r);
+  f.done=(async()=>{for(let tries=0,had=0;n<SIZE;){try{await piece()}catch(e){if(n>had){had=n;tries=0}if(f.off||++tries>2)throw e;await wait(400*tries)}}arrived();return unpack()})();
+  f.done.catch(()=>{f.failed=true;arrived()});return f;
 })();
 </script>
 <link rel="modulepreload" href="./vendor/three.module.min.js">
-<link rel="modulepreload" href="./page.js?v=24">
-<link rel="modulepreload" href="./car3d.js?v=112">
-<link rel="modulepreload" href="./vendor/GLTFLoader.js?v=2">
-<link rel="modulepreload" href="./vendor/meshopt_decoder.module.js">
+<link rel="modulepreload" href="./car3d.js?v=113">
 <link rel="modulepreload" href="./vendor/Reflector.js?v=2">
 <link rel="modulepreload" href="./vendor/BufferGeometryUtils.js?v=2">
 <link rel="modulepreload" href="./doors.js?v=36">
 <link rel="modulepreload" href="./engine.js?v=30">
-<link rel="modulepreload" href="./cabin.js?v=32">
-<link rel="modulepreload" href="./extras.js?v=58">
+<link rel="modulepreload" href="./cabin.js?v=33">
+<link rel="modulepreload" href="./extras.js?v=59">
 <link rel="modulepreload" href="./weld.js?v=1">
-<link rel="prefetch" as="image" href="./img/cabin/dash.webp?v=1">
-<link rel="preload" as="script" href="./vendor/gsap.min.js">
-<link rel="preload" as="script" href="./vendor/ScrollTrigger.min.js">
-<link rel="preload" as="script" href="./vendor/SplitText.min.js">
-<link rel="preload" as="script" href="./vendor/lenis.min.js">
-<link rel="preload" as="script" href="./vendor/motion.min.js">
 <link rel="modulepreload" href="./catalog.js?v=14">
 <link rel="modulepreload" href="./shots.js?v=61">
 <script>if(!location.hash){history.scrollRestoration='manual';document.documentElement.classList.add('hold')}</script>
@@ -368,40 +360,22 @@ const libs = async () => {
   for (const [name, file] of [['gsap', 'gsap'], ['ScrollTrigger', 'ScrollTrigger'], ['SplitText', 'SplitText'], ['Lenis', 'lenis'], ['Motion', 'motion']])
     for (let n = 0; !window[name] && n < 4; n++) await new Promise(done => { const el = document.createElement('script'); el.src = `./vendor/${file}.min.js${n ? '?again=' + n : ''}`; el.onload = done; el.onerror = () => setTimeout(done, 400 * n); setTimeout(done, 8000); document.head.append(el); });
 };
-const page = async () => { await libs(); return import('./page.js?v=24'); };
+const page = async () => { await libs(); return import('./page.js?v=25'); };
 const run = async m => { (await page()).drive(m); return m.start(); };
-// the 3D car starts first, the page's own scripts follow while it loads
-const run3d = m => { const done = m.start(); window.pageReady = page().then(p => p.drive(m)); return Promise.all([done, window.pageReady]); };
+// the car's own files come first, the page's scripts follow as soon as they are in
+const run3d = m => { const done = m.start(); window.pageReady = window.carFile.got.then(page).then(p => p.drive(m)); return Promise.all([done, window.pageReady]); };
 const lost = e => { console.error(e); fail('The car did not load', 'Check the connection and try again.', String(e?.message || e)); };
 // live 3D where the browser allows it, otherwise pictures rendered from the same 3D car
 let shown = false; addEventListener('garage-ready', () => shown = true);
+// pictures are only for a browser without 3D, or when the car file cannot be had at all
 const pictures = () => { window.carFile?.stop(); return import('./still.js?v=50').then(run).catch(lost); };
-// 3D was already under way when the connection broke: start over with the pictures
 const restart = e => { if (location.search.includes('no3d')) return lost(e); console.warn(e); location.replace(location.pathname + '?no3d' + location.hash); };
-const pause = ms => new Promise(r => setTimeout(r, ms));
-// is the connection good enough for the car? Known as soon as the rest of the file is a few seconds away. A slow one gets the pictures now
-// and fetches the car afterwards, so the next visit opens in 3D
-const enough = async mod => {
-  let late = 0;
-  for (;; await pause(80)) {
-    const f = window.carFile, t = performance.now() - f.t0; if (f.failed || mod.failed) return false;
-    if (mod.here && (f.part >= 1 || (f.part > .02 && t / f.part - t < 5000))) return true;
-    // the page may have been busy itself: look again before giving up
-    late = performance.now() > 9000 || (t > 4000 && (t / Math.max(f.part, .001)) > 14000) ? late + 1 : 0; if (late > 8) return false;
-  }
-};
 if (!window.openGL()) pictures();
 else {
-  const mod = { here: null, failed: false }; import('./car3d.js?v=112').then(m => mod.here = m, () => mod.failed = true);
-  if (await enough(mod)) {
-    window.car = mod.here.dbg; run3d(mod.here).catch(e => window.carFile.failed ? restart(e) : lost(e)); window.carFile.done.catch(restart);
-    // nothing has moved for a long time
-    let last = performance.now(); addEventListener('garage-load', () => last = performance.now());
-    const watch = setInterval(() => { if (shown || document.querySelector('#fail')) clearInterval(watch); else if (performance.now() - last > 45000) { clearInterval(watch); restart(Error('no progress')); } }, 1000);
-  } else {
-    addEventListener('garage-ready', () => { if (!navigator.connection?.saveData) setTimeout(() => fetch('./model/apollo.glb?v=29', { priority: 'low' }).then(r => r.arrayBuffer()).catch(() => {}), 4000); }, { once: true });
-    pictures();
-  }
+  // a script that got lost on the way is asked for again before giving up
+  const get = async (n = 1) => { try { return await import('./car3d.js?v=113' + (n > 1 ? '&again=' + n : '')); } catch (e) { if (n > 2) throw e; await new Promise(r => setTimeout(r, 600 * n)); return get(n + 1); } };
+  window.carFile.done.catch(e => { if (!shown) restart(e); });
+  get().then(m => (window.car = m.dbg, run3d(m))).catch(e => { if (!window.carFile.failed) lost(e); });
 }
 </script>
 </body>

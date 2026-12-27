@@ -1,14 +1,11 @@
 // Real-time 3D garage. Without WebGL2 the page uses still.js.
 import * as T from 'three';
-import { GLTFLoader } from './vendor/GLTFLoader.js?v=2';
-import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
-
 import { Reflector } from './vendor/Reflector.js?v=2';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js?v=2';
 import { buildDoorLining, buildMirrorGlass, mirrorMaterial, mirrorSpot, buildLock, takeLock, takeMirror } from './doors.js?v=36';
 import { engineItem } from './engine.js?v=30';
-import { buildCabin } from './cabin.js?v=32';
-import { buildExtras } from './extras.js?v=58';
+import { buildCabin, labelled } from './cabin.js?v=33';
+import { buildExtras } from './extras.js?v=59';
 import { weld } from './weld.js?v=1';
 import { mountMenu, caption, nextSub, callout, CATS, SUBS } from './catalog.js?v=14';
 import { SHOTS, CAT_AT } from './shots.js?v=61';
@@ -143,13 +140,10 @@ MATS.exhaustPlain = new T.MeshStandardMaterial({ color: 0xa88f78, metalness: 1, 
 
 // ---------- garage shell
 // tiling concrete texture, made once: r broad cloud, g fine grain, b speckle
-function concrete() {
-  const N = 512, d = new Uint8Array(N * N * 4), R = new Float32Array(65536).map(() => Math.random());
-  const n = (x, y, p) => { const i = Math.floor(x), k = Math.floor(y), f = x - i, g = y - k, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g), h = (u, v) => R[((u % p + p) % p) * 251 + ((v % p + p) % p) * 13 + p & 65535]; return (h(i, k) * (1 - a) + h(i + 1, k) * a) * (1 - b) + (h(i, k + 1) * (1 - a) + h(i + 1, k + 1) * a) * b; };
-  const f = (x, y, p, o) => { let s = 0, a = .5; for (let i = 0; i < o; i++) { s += a * n(x * p, y * p, p); p *= 2; a *= .5; } return s; };
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N, v = y / N, q = (y * N + x) * 4; d[q] = f(u, v, 6, 6) * 255; d[q + 1] = f(u, v, 40, 3) * 290; d[q + 2] = Math.random() * 255; d[q + 3] = 255; }
-  const t = new T.DataTexture(d, N, N); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+function concrete() {   // the numbers come from carfile.js, made beside the page
+  const t = new T.DataTexture(null, 512, 512); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; return t;
 }
+const stone = async () => { const d = await carFile.stone ?? (await import('./carfile.js?v=1')).concrete(); grain.value.image = { data: d, width: 512, height: 512 }; grain.value.needsUpdate = true; };
 const grain = { value: concrete() };
 const dims = {}, MIRROR = 512; let mirror, redraw = true;
 function shell() {
@@ -240,14 +234,25 @@ const lockFinish = {   // the lock on the door sill
 const indoors = [];   // cabin detail nobody can see while the car is shut
 const hinge = {}, parts = {}, sub3d = {};
 const toggle = $('#toggle');
-MeshoptDecoder.useWorkers?.(Math.min(2, (navigator.hardwareConcurrency || 2) - 1));   // the car file is unpacked beside the page
+// a worker draws the steering wheel and dash while the page does the rest, and the hidden parts once it is told to go on (see prepare)
+let crew = null; const cabinMade = new Promise(done => {
+  try { crew = new Worker(new URL('./parts-worker.js?v=7', import.meta.url), { type: 'module' }); } catch { return done(null); }
+  const none = () => { crew = null; done(null); }; crew.onerror = none; const late = setTimeout(() => { crew?.terminate(); none(); }, 12000); crew.onmessage = e => { clearTimeout(late); done(e.data.cabin); };
+});
+function cabinFrom(list, mats) {
+  if (!list) return buildCabin(T, mats);
+  const g = new T.Group(), lit = {};
+  for (const p of list) {
+    const geo = new T.BufferGeometry(); for (const [n, a, size] of p.attributes) geo.setAttribute(n, new T.BufferAttribute(a, size)); if (p.index) geo.setIndex(new T.BufferAttribute(p.index, 1));
+    const m = mats[p.key] ?? (lit[p.key] = labelled(T, p.key)), o = new T.Mesh(geo, m); o.position.fromArray(p.at); o.quaternion.fromArray(p.turn); if (p.keep) o.userData.keep = true; g.add(o);
+  }
+  g.userData.lit = [lit.face, lit.dash, lit.badge]; return g;
+}
 const breath = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });   // lets the page breathe between two pieces of work
 async function car() {
   // everything the file does not hold is made while it is on its way
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), here = new URL('./model/', import.meta.url).href, got = f => progress(.12 + .6 * Math.min(1, f));
-  // index.html starts this download first thing and looks after it: see there
-  if (window.carFile) carFile.on = got;
-  const file = window.carFile ? carFile.done.then(b => loader.parseAsync(b, here)) : loader.loadAsync(here + 'apollo.glb?v=29', e => got(e.loaded / (e.total || 2041408)));
+  // index.html starts this download first thing and looks after it; a worker unpacks it (carfile.js)
+  carFile.on = f => progress(.12 + .6 * f); const file = carFile.done;
   file.catch(() => {});
   const root = new T.Group(), sub = sub3d;
   const grp = (n, x, y, z) => { const p = new T.Group(); p.position.set(x, y, z); root.add(p); const c = new T.Group(); c.position.set(-x, -y, -z); p.add(c); sub[n] = c; hinge[n] = p; };
@@ -261,15 +266,14 @@ async function car() {
   };
   parts.v12 = new T.Group(); sub.body.add(parts.v12);
   await breath();
-  const cab = buildCabin(T, {
+  const cabinMats = {
     leather: new T.MeshPhysicalMaterial({ color: 0xa50a10, roughness: .5, sheen: .4, sheenRoughness: .5, sheenColor: new T.Color(0xff6a60) }), suede: m({ color: 0x0b0b0c, roughness: .95 }), stitch: m({ color: 0x2a0204, roughness: .8 }),
     carbon: phyPlain({ color: 0x121316, metalness: .45, roughness: .42, clearcoat: 1, clearcoatRoughness: .05 }), chrome: m({ color: 0xc9ccd0, metalness: 1, roughness: .2 }), gloss: m({ color: 0x060607, roughness: .15 }), dark: m({ color: 0x0c0c0e, metalness: .4, roughness: .5 }), anod: m({ color: 0xb00c10, metalness: .85, roughness: .24 }),
-  });
-  cab.traverse(o => { o.layers.set(1); o.userData.tag = 'cabin'; }); sub.body.add(cab);
-  await breath();
+  };
   const more = buildExtras(T, phyPlain({ color: 0x121316, metalness: .45, roughness: .42, clearcoat: 1, clearcoatRoughness: .05 }));
   for (const k of ['body', 'doorL', 'doorR']) sub[k].add(more[k]);
   hidden.of = k => k.startsWith('engine:') ? metals[k.slice(7)] : more.materialOf(k); hidden.left = [engineItem(T), ...more.later];
+  await breath(); const cab = cabinFrom(await cabinMade, cabinMats); cab.traverse(o => { o.layers.set(1); o.userData.tag = 'cabin'; }); sub.body.add(cab);
   parts.lit = [...cab.userData.lit, ...more.lit].map(x => [x, x.color.clone()]);
   const silver = mirrorMaterial(T); parts.lit.push([silver, silver.color.clone()]);
   for (const [d, s] of [['doorL', -1], ['doorR', 1]]) { const l = buildMirrorGlass(T, s, silver); l.userData = { own: true, tag: 'mirror' }; l.position.set(...mirrorSpot(s)); sub.body.add(l); }
@@ -278,10 +282,14 @@ async function car() {
   for (const k of ['body', 'doorL', 'doorR']) pack(sub[k]);
   root.traverse(o => { if (o.isMesh && !o.userData.own) o.geometry = weld(T, o.geometry); if (o.isMesh && /^(vents|switches|cups|lining)$/.test(o.userData.tag)) indoors.push(o); });
   const quiet = p => p.catch(() => {}); quiet(renderer.compileAsync(root, camera, scene)); renderer.setRenderTarget(mirror); quiet(renderer.compileAsync({ traverse: f => root.traverse(x => { if (x.layers.mask & 1) f(x); }), traverseVisible() {} }, camera, scene)); renderer.setRenderTarget(null);
-  await breath(); const g = await file;
+  await stone(); const list = await file;
   const wheel = new T.Group(), meshes = [];
   const coverLining = phyPlain({ color: 0x1b1d20, roughness: .72, metalness: .15 });   // the lining under the raised cover, without the baked shadow: that is patchy
-  g.scene.traverse(o => { if (o.isMesh) meshes.push(o); });
+  for (const p of list) {
+    const g = new T.BufferGeometry(), box = new T.Box3(new T.Vector3(...p.box), new T.Vector3(...p.box.slice(3))), o = new T.Mesh(g); o.name = p.name; meshes.push(o);
+    g.setAttribute('position', new T.BufferAttribute(p.position, 3)); g.setAttribute('normal', new T.BufferAttribute(p.normal, 4, true)); g.setAttribute('color', new T.BufferAttribute(p.color, 4, true)); g.setIndex(new T.BufferAttribute(p.index, 1));
+    g.boundingBox = box; g.boundingSphere = new T.Sphere(box.getCenter(new T.Vector3()), box.min.distanceTo(box.max) / 2);
+  }
   for (const o of meshes) {
     let n = o; while (!n.name.includes('.') && !/^(body|door|cover|wheel)/.test(n.name) && n.parent) n = n.parent;
     const [, a, b] = n.name.match(/^(body|doorL|doorR|cover|wheel)\.?(.+)$/);
@@ -312,6 +320,7 @@ async function car() {
     if (a === 'body' && /^(trim|black|carbon)$/.test(k)) { const r = takeLock(T, o); if (r) { const m = new T.Mesh(r, lockFinish.bolt); m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); m.layers.set(1); m.userData = { own: true, tag: 'handles' }; sub.body.add(m); } }
     (a === 'wheel' ? wheel : sub[a]).add(o);
   }
+  list.length = 0;   // the arrays live in the car now
   // brake: drilled disc, hat and caliper
   const disc = new T.MeshStandardMaterial({ color: 0x77797d, metalness: .8, roughness: .36 }), cal = new T.MeshPhysicalMaterial({ color: 0xa3070c, roughness: .35, clearcoat: 1 }), dark = new T.MeshStandardMaterial({ color: 0x0a0a0b });
   const sh = new T.Shape().absarc(0, 0, .218, 0, Math.PI * 2), hole = (r, a, q, n = 10) => sh.holes.push(new T.Path(Array.from({ length: n }, (_, i) => new T.Vector2(Math.cos(a) * r + Math.cos(-i / n * Math.PI * 2) * q, Math.sin(a) * r + Math.sin(-i / n * Math.PI * 2) * q))));
@@ -372,7 +381,7 @@ function need(tags) {
 }
 function prepare() {
   if (hidden.started) return; hidden.started = true;
-  let w; try { w = new Worker(new URL('./parts-worker.js?v=6', import.meta.url), { type: 'module' }); } catch { return; }
+  const w = crew; if (!w) return;
   const end = () => { hidden.worker = false; w.terminate(); if (o > 0 || current) need(SOON); };
   hidden.worker = true; w.onerror = end; setTimeout(() => { if (hidden.worker) end(); }, 20000);
   w.onmessage = ({ data: d }) => {
@@ -383,7 +392,7 @@ function prepare() {
       const geo = new T.BufferGeometry(); for (const [n, a, size] of p.attributes) geo.setAttribute(n, new T.BufferAttribute(a, size)); if (p.index) geo.setIndex(new T.BufferAttribute(p.index, 1));
       const piece = { where: l.where, tag: l.tag, key: p.key, geo }; if (l.soon) shelve(fit(piece)); else hidden.ready.push(piece);
     }
-  };
+  }; w.postMessage('go');
 }
 
 // ---------- x-ray: the car turns into a glass shell and the chosen product stays solid
@@ -801,7 +810,7 @@ export async function start() {
   $('#back').onclick = back; $('#next').onclick = () => step(1);
   canvas.addEventListener('webglcontextlost', () => location.replace(location.pathname + '?no3d'));
   if (location.hash) history.replaceState(null, '', location.pathname);
-  await window.pageReady; await window.blinkHold?.(); prepare();   // hand over while the preloader's headlights are on
+  await window.blinkHold?.(); prepare();   // hand over while the preloader's headlights are on
   if (calm) { fly(null, 1); ready(); }
   else { from = null; to = shot = above(); dur = 1; boot = performance.now(); drawn = false; pose(boot); place(boot); renderer.render(scene, camera); }
   if (calm) document.body.classList.add('lights');   // otherwise the preloader goes once the view from above has been drawn

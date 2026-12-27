@@ -15,7 +15,7 @@ if (!calm) {
 const root = document.documentElement;
 const release = () => { root.classList.remove('hold'); lenis?.start(); };
 if (root.classList.contains('hold')) { scrollTo(0, 0); lenis?.stop(); }
-addEventListener('garage-ready', release); addEventListener('garage-fail', release);
+if (document.body.classList.contains('ready')) release(); else addEventListener('garage-ready', release); addEventListener('garage-fail', release);   // the car may have been faster than this file
 document.querySelector('.skip').addEventListener('click', release);
 
 // share of the garage scroll -> stop (0 closed, 1 open, 2 interior, 3 headlights) and walk round the car (0 front, 1 back, 2 side). Flat stretches let each stop hold.

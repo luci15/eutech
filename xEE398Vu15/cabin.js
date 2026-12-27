@@ -39,8 +39,7 @@ export function buildCabin(T, mat) {
   }
   // lit buttons
   const at = [[-174, 136], [-148, 106], [-134, 68], [-132, 30], [-145, -6]];
-  const tx = label(T, 'keys');
-  const face = new T.MeshBasicMaterial({ map: tx, color: 0xb9bcc4 }), faces = [];
+  const face = labelled(T, 'face'), faces = [];
   for (let i = 0; i < 10; i++) {
     const s = i < 5 ? 1 : -1, [x, y] = at[i % 5];
     const q = new T.CircleGeometry(.0072, 40), uv = q.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, (i % 5 + uv.getX(k)) / 5, (i > 4 ? 0 : .5) + uv.getY(k) / 2);
@@ -50,7 +49,7 @@ export function buildCabin(T, mat) {
   // hub and column
   add(new T.CylinderGeometry(.03, .036, .05, 36).rotateX(Math.PI / 2), mat.dark, -.024); add(new T.CylinderGeometry(.022, .028, .11, 28).rotateX(Math.PI / 2), mat.dark, -.09);
   const W = new T.Group(); W.position.set(.425, .69, .279); W.rotation.set(0, -Math.PI / 2, 0); g.rotation.x = -.2; W.add(g);
-  const badge = add(new T.PlaneGeometry(.03, .032), new T.MeshBasicMaterial({ map: label(T, 'emblem'), transparent: true, color: 0xd9dbe0, polygonOffset: true, polygonOffsetFactor: -2 }), .0328); badge.position.y = .0065; badge.userData.keep = true;
+  const badge = add(new T.PlaneGeometry(.03, .032), labelled(T, 'badge'), .0328); badge.position.y = .0065; badge.userData.keep = true;
   const fm = add(mergeGeometries(faces), face); fm.userData.keep = true;
   W.updateMatrixWorld(true);
   const by = new Map();
@@ -59,10 +58,12 @@ export function buildCabin(T, mat) {
   for (const o of [badge, fm]) { o.geometry.applyMatrix4(o.matrixWorld); o.position.set(0, 0, 0); out.add(new T.Mesh(o.geometry, o.material)); }
 
   // digital dash
-  const dash = new T.Mesh(new T.PlaneGeometry(.31, .118), new T.MeshBasicMaterial({ map: label(T, 'dash'), color: 0xffffff }));
+  const dash = new T.Mesh(new T.PlaneGeometry(.31, .118), labelled(T, 'dash'));
   dash.position.set(.722, .736, .279); dash.rotation.set(0, -Math.PI / 2, 0); out.add(dash);
   out.userData.lit = [face, dash.material, badge.material];
   return out;
 }
-// labels and dials are painted by model-tools/label-painters and kept as pictures
-export function label(T, name) { const t = new T.TextureLoader().load(new URL(`./img/cabin/${name}.webp?v=1`, import.meta.url).href, () => dispatchEvent(new Event('garage-draw'))); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
+// what carries a painted label
+export const labelled = (T, k) => k === 'face' ? new T.MeshBasicMaterial({ map: label(T, 'keys'), color: 0xb9bcc4 }) : k === 'badge' ? new T.MeshBasicMaterial({ map: label(T, 'emblem'), transparent: true, color: 0xd9dbe0, polygonOffset: true, polygonOffsetFactor: -2 }) : new T.MeshBasicMaterial({ map: label(T, 'dash'), color: 0xffffff });
+// labels and dials are painted by model-tools/label-painters and kept as pictures. They wait until the car file is in: nobody sees them before the doors open
+export function label(T, name) { const t = new T.Texture(); if (typeof document === 'undefined') return t; const load = () => new T.ImageLoader().load(new URL(`./img/cabin/${name}.webp?v=1`, import.meta.url).href, i => { t.image = i; t.needsUpdate = true; dispatchEvent(new Event('garage-draw')); }); globalThis.carFile ? carFile.got.then(load, load) : load(); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }

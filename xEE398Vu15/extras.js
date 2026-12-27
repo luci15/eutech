@@ -2,7 +2,7 @@
 // Metres, nose at +x, y up, driver at +z. Returns groups for the body and the two doors.
 // Tags starting with "x:" sit under the bodywork, so they are only drawn in their own see-through view.
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js?v=2';
-import { label } from './cabin.js?v=32';
+import { label } from './cabin.js?v=33';
 // Those are returned in `later`, not built: see car3d.js and parts-worker.js.
 export function buildExtras(T, carbon, onlyLater = false) {
   const PI = Math.PI, V = (x, y, z) => new T.Vector3(x, y, z);
