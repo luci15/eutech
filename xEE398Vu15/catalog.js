@@ -110,6 +110,7 @@ export function mountMenu(pick, changed) {
   }
   addEventListener('keydown', e => { if (e.key === 'Escape' && on && cat) set(null); });
   // a category picked further down the page opens here
+  addEventListener('garage-sub', e => { const s = SUBS.find(x => x.id === e.detail); if (s) { chosen = s; cat = s.cat; pick(s); } });
   addEventListener('garage-cat', e => { cat = CATS.find(x => x.id === e.detail) ?? cat; if (on) { draw(); changed(); } else held = true; });
   return {
     open: set,
