@@ -7,7 +7,7 @@ import { engineItem } from './engine.js?v=30';
 import { buildCabin, labelled } from './cabin.js?v=33';
 import { buildExtras } from './extras.js?v=59';
 import { weld } from './weld.js?v=1';
-import { mountMenu, caption, nextSub, callout, CATS, SUBS } from './catalog.js?v=14';
+import { mountMenu, caption, nextSub, callout, CATS, SUBS } from './catalog.js?v=15';
 import { SHOTS, CAT_AT } from './shots.js?v=61';
 
 const $ = s => document.querySelector(s);

@@ -50,7 +50,7 @@ function measure() {
     if (stick) {   // pinned: the car holds still while the section runs past
       const top = parseFloat(getComputedStyle(stick).top), run = stick.parentElement, y0 = topOf(run), mid = box.top + h / 2 - stick.getBoundingClientRect().top;
       o.a = y0 - top; o.b = y0 + run.offsetHeight - stick.offsetHeight - top; const last = o.b; o.y = y => top + mid - Math.max(0, y - last) + Math.max(0, o.a - y);
-      if (stick !== el) { const all = o.b - o.a; strip = { a: o.a, w: o.a + all * .74, go: o.a + all * .7, gone: o.a + all * .93, px: o.px, len: W * 1.05 + words.scrollWidth + W * .04 }; o.b = strip.go; }   // w: the words are through, go..gone: the car drives off
+      if (stick !== el) { const all = o.b - o.a; strip = { a: o.a, w: o.a + all * .74, go: o.a + all * .72, gone: o.a + all * .79, px: o.px, len: W * 1.05 + words.scrollWidth + W * .04 }; o.b = strip.go; }   // w: the words are through, go..gone: the car drives off
     }
     else { const c = topOf(el) + h / 2; o.a = c - view * .6; o.b = c - view * .42; o.y = y => c - y; }
     // the shortest single turn from one stop to the next
@@ -89,7 +89,6 @@ if (words) new ResizeObserver(() => { measure(); move(); }).observe(words);   //
 if (!calm) {
   // headlines rise line by line out of a mask as the car arrives, with the scroll
   if (SplitText) $$('.rise').forEach(el => SplitText.create(el, { type: 'lines', mask: 'lines', linesClass: 'ln', autoSplit: true, onSplit: s => gsap.from(s.lines, { yPercent: 125, stagger: .25, ease: 'power2.out', scrollTrigger: { trigger: el, start: 'top 95%', end: 'clamp(top 55%)', scrub: .4 } }) }));
-  $$('.fam>ul>li').forEach(li => gsap.from(li.children, { y: 60, opacity: 0, stagger: .1, ease: 'power2.out', scrollTrigger: { trigger: li, start: 'top bottom', end: 'top 72%', scrub: .4 } }));
   $$('.vals span').forEach((el, i) => gsap.fromTo(el, { xPercent: [-30, 0, 30][i], opacity: .1 }, { xPercent: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: el, start: 'top bottom', end: 'top 45%', scrub: true } }));
   gsap.fromTo('.photo', { scale: .86 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: '.photo', start: 'top bottom', end: 'top 30%', scrub: true } });
   gsap.fromTo('.de path', { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, ease: 'none', scrollTrigger: { trigger: '#contact', start: 'top 60%', end: 'clamp(bottom bottom)', scrub: true } });
@@ -121,7 +120,31 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.class
 matchMedia('(min-width:901px)').addEventListener('change', e => { if (e.matches) setMenu(false); });
 
 // ---------- products: "See it on the car" drives back to the garage with that category open
+// Products: the grid draws itself, the photos rise into their frames and each description types in once
+const grid = $('.prd-g');
+if (grid && !calm) {
+  gsap.fromTo(grid, { '--draw': 0 }, { '--draw': 1, ease: 'none', scrollTrigger: { trigger: grid, start: 'top 92%', end: 'top 45%', scrub: .4 } });
+  $$('.pk-f', grid).forEach((f, i) => gsap.fromTo(f, { '--hide': '100%' }, { '--hide': '0%', ease: 'power2.out', scrollTrigger: { trigger: grid, start: `top ${88 - i * 6}%`, end: `top ${42 - i * 6}%`, scrub: .5 } }));
+  $$('.pk-d', grid).forEach((p, i) => {
+    const full = p.textContent, shown = document.createElement('span'), rest = document.createElement('span');
+    rest.style.opacity = 0; shown.setAttribute('aria-hidden', 'true'); rest.setAttribute('aria-hidden', 'true');
+    const sr = document.createElement('span'); sr.className = 'vh'; sr.textContent = full;
+    p.textContent = ''; p.append(sr, shown, rest); rest.textContent = full;   // the hidden copy keeps the height steady while it types
+    ScrollTrigger.create({ trigger: grid, start: 'top 60%', once: true, onEnter: () => {
+      let n = 0; const t0 = performance.now() + i * 180, dur = 900;
+      const step = now => { n = Math.max(0, Math.min(full.length, Math.round((now - t0) / dur * full.length))); shown.textContent = full.slice(0, n); rest.textContent = full.slice(n); if (n < full.length) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    } });
+  });
+}
 $$('[data-cat]').forEach(b => b.addEventListener('click', () => { window.garageGo(1); dispatchEvent(new CustomEvent('garage-cat', { detail: b.dataset.cat })); }));
+
+// footer: the grid draws as it arrives, the big type runs sideways with the scroll
+if (!calm && $('.end-stage')) {
+  gsap.fromTo('.end-grid', { '--draw': 0 }, { '--draw': 1, ease: 'none', scrollTrigger: { trigger: '.end', start: 'top 85%', end: 'top 30%', scrub: .4 } });
+  gsap.fromTo('.end-wm', { yPercent: 40, opacity: 0 }, { yPercent: 0, opacity: 1, ease: 'power2.out', scrollTrigger: { trigger: '.end', start: 'top 70%', end: 'bottom bottom', scrub: .6 } });
+  gsap.from('.end-menu > div, .end-card', { y: 40, opacity: 0, stagger: .12, duration: .9, ease: 'power3.out', scrollTrigger: { trigger: '.end', start: 'top 60%' } });
+}
 
 // ---------- contact: the enquiry opens the reader's email app, filled in
 const form = $('#enquiry');

@@ -1,5 +1,5 @@
 // The garage without 3D: pictures rendered from the same 3D car, for browsers that block WebGL.
-import { mountMenu, caption, nextSub, callout, SUBS } from './catalog.js?v=14';
+import { mountMenu, caption, nextSub, callout, SUBS } from './catalog.js?v=15';
 const HERE = new URL('./views/', import.meta.url), $ = s => document.querySelector(s), body = document.body.classList;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STOPS = { 0: 'closed', 1: 'open', 1.3: 'back', 1.6: 'side', 2: 'inside', 3: 'finale' };
